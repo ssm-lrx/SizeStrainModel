@@ -1,0 +1,90 @@
+{% extends 'base.html' %}
+
+{% block title %}Instrumental Fit Results — SSM{% endblock %}
+
+{% block body %}
+<div class="row justify-content-center">
+    <div class="col-lg-11">
+        <div class="ssm-card mb-4">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <h2 class="ssm-section-title mb-0"><i class="fas fa-chart-line"></i>Instrumental Calibration Fit</h2>
+                <div class="d-flex flex-wrap gap-2">
+                    <a href="{{ url_for('iso_model') }}" class="btn btn-primary btn-sm">
+                        <i class="fas fa-globe me-1"></i>Proceed to Isotropic Models
+                    </a>
+                    <a href="{{ url_for('aniso_model') }}" class="btn btn-outline-primary btn-sm">
+                        <i class="fas fa-cubes me-1"></i>Proceed to Anisotropic Models
+                    </a>
+                </div>
+            </div>
+
+            {% set st = inst_result.inst_state %}
+            <div class="row g-3 mb-4">
+                <div class="col-6 col-md-3">
+                    <div class="ssm-kpi">
+                        <div class="ssm-kpi-label">Fit Quality (R²)</div>
+                        <div class="ssm-kpi-value">{{ '%.5f'|format(st.r_squared) }}</div>
+                        <div class="ssm-kpi-sub">RMSE = {{ '%.5f'|format(st.rmse) }}°</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="ssm-kpi">
+                        <div class="ssm-kpi-label">Profile Function</div>
+                        <div class="ssm-kpi-value">{{ st.fit_type|upper }}</div>
+                        <div class="ssm-kpi-sub">{{ st.n_peaks }} calibration peaks</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="ssm-kpi">
+                        <div class="ssm-kpi-label">Gaussian (U, V, W)</div>
+                        <div class="small fw-semibold">
+                            U = {{ '%.3e'|format(st.params.U) }}<br>
+                            V = {{ '%.3e'|format(st.params.V) }}<br>
+                            W = {{ '%.3e'|format(st.params.W) }}
+                        </div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="ssm-kpi">
+                        <div class="ssm-kpi-label">Lorentzian (X, Y)</div>
+                        <div class="small fw-semibold">
+                            X = {{ '%.3e'|format(st.params.X) }}<br>
+                            Y = {{ '%.3e'|format(st.params.Y) }}<br>
+                            Range: {{ '%.1f'|format(st.two_theta_min) }}°–{{ '%.1f'|format(st.two_theta_max) }}°
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="div-plotly" class="ssm-plot-box mb-4"></div>
+
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+                <a href="{{ url_for('input_file') }}" class="btn btn-outline-secondary">
+                    <i class="fas fa-arrow-left me-1"></i>Load Another SRM File
+                </a>
+
+                <form action="{{ url_for('export_instrumental_file') }}" method="post" class="d-flex align-items-center gap-2">
+                    <label for="format" class="form-label mb-0 fw-semibold small">Export format:</label>
+                    <select name="format" id="format" class="form-select form-select-sm" style="width: 110px;">
+                        <option value="csv">CSV</option>
+                        <option value="txt">TXT</option>
+                    </select>
+                    <button type="submit" class="btn btn-success btn-sm px-3">
+                        <i class="fas fa-download me-1"></i>Export Calibration
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script>
+    (function () {
+        const fig = {{ graphJSON | safe }};
+        Plotly.newPlot('div-plotly', fig.data, fig.layout, {responsive: true, displaylogo: false});
+    })();
+</script>
+{% endblock %}

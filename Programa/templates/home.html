@@ -1,0 +1,96 @@
+{% extends 'base.html' %}
+
+{% block title %}Size Strain Model (SSM) — Home{% endblock %}
+
+{% block body %}
+<div class="row justify-content-center">
+    <div class="col-lg-10">
+        <div class="ssm-card mb-4 text-center">
+            <h1 class="h2 fw-bold mb-2">Welcome to the Size Strain Model (SSM)</h1>
+            <p class="text-muted mb-4">
+                Computational tool for X-ray diffraction (XRD) microstructural analysis using isotropic and anisotropic models.
+            </p>
+            <div class="d-flex flex-wrap justify-content-center gap-2">
+                <a href="{{ url_for('input_file') }}" class="btn btn-primary">
+                    <i class="fas fa-wave-square me-1"></i>1. Load Instrumental File (SRM)
+                </a>
+                <a href="{{ url_for('iso_model') }}" class="btn btn-outline-primary">
+                    <i class="fas fa-globe me-1"></i>2. Isotropic Models
+                </a>
+                <a href="{{ url_for('aniso_model') }}" class="btn btn-outline-primary">
+                    <i class="fas fa-cubes me-1"></i>3. Anisotropic Models
+                </a>
+                <a href="{{ url_for('help_page') }}" class="btn btn-outline-secondary">
+                    <i class="fas fa-book me-1"></i>Theory &amp; Tutorials
+                </a>
+            </div>
+        </div>
+
+        <div class="ssm-card mb-4">
+            <h2 class="ssm-section-title"><i class="fas fa-compass"></i>Overview &amp; Workflow</h2>
+            <p style="text-align: justify;">
+                <strong>SSM</strong> is an accessible microstructural analysis platform designed to determine average crystallite size
+                \(\langle D \rangle\) and lattice microstrain \(\langle \varepsilon \rangle\) from powder X-ray diffraction peak broadening
+                (such as CSV reflection lists exported from Rietveld refinement software like GSAS-II).
+            </p>
+            <div class="row g-3 my-2">
+                <div class="col-md-4">
+                    <div class="ssm-kpi">
+                        <div class="ssm-kpi-label">Step 1 — Calibration</div>
+                        <div class="fw-semibold mb-1">Instrumental Broadening</div>
+                        <div class="ssm-kpi-sub">
+                            Upload a standard reference material (e.g. LaB<sub>6</sub> SRM660) to fit a Caglioti / Thompson–Cox–Hastings profile
+                            and subtract instrumental width at each sample \(2\theta\).
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="ssm-kpi">
+                        <div class="ssm-kpi-label">Step 2 — Modeling</div>
+                        <div class="fw-semibold mb-1">Isotropic &amp; Anisotropic Fits</div>
+                        <div class="ssm-kpi-sub">
+                            Run linear regressions with uncertainty estimates, supporting elastic compliance (\(s_{ij}\)) or stiffness
+                            (\(c_{ij}\), automatically inverted via \(S = C^{-1}\)) across all 7 crystal systems.
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="ssm-kpi">
+                        <div class="ssm-kpi-label">Step 3 — Export</div>
+                        <div class="fw-semibold mb-1">Structured Reports</div>
+                        <div class="ssm-kpi-sub">
+                            Inspect interactive Plotly graphs and reflection-by-reflection tables, then export complete
+                            <code>.csv</code> or <code>.txt</code> reports for publication.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-md-6">
+                <div class="ssm-card h-100">
+                    <h3 class="ssm-section-title"><i class="fas fa-globe"></i>Isotropic Models (UDM)</h3>
+                    <p class="small text-muted">Uniform mechanical properties in all crystallographic directions:</p>
+                    <ul class="mb-0">
+                        <li class="mb-2"><strong>WHP-UDM:</strong> Williamson–Hall Plot (Lorentzian broadening)</li>
+                        <li class="mb-2"><strong>SSP-UDM:</strong> Size–Strain Plot (Gaussian broadening, RMS strain)</li>
+                        <li><strong>HWP-UDM:</strong> Halder–Wagner Plot (Voigt / Lorentzian–Gaussian broadening)</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="ssm-card h-100">
+                    <h3 class="ssm-section-title"><i class="fas fa-cubes"></i>Anisotropic Models</h3>
+                    <p class="small text-muted">Direction-dependent Young's modulus \(E_{hkl}\) from Hooke's Law:</p>
+                    <ul class="mb-0">
+                        <li class="mb-2"><strong>WHP-UDSM:</strong> Uniform Deformation Stress Model (constant \(\sigma\))</li>
+                        <li class="mb-2"><strong>WHP-UDEDM:</strong> Uniform Deformation Energy Density Model (constant \(u\))</li>
+                        <li><strong>SSP-UDSM:</strong> Anisotropic Size–Strain Plot under uniform stress (\(\sigma_{\mathrm{rms}}\))</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

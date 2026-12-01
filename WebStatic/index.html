@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Size Strain Model (SSM)</title>
+    <link rel="icon" type="image/x-icon" href="./static/ssm.ico">
+
+    <script>
+        window.MathJax = {
+            tex: {
+                tags: 'ams',
+                inlineMath: [['\\(', '\\)']],
+                displayMath: [['\\[', '\\]'], ['$$', '$$']],
+                packages: ['base', 'ams']
+            },
+            options: {
+                skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre']
+            }
+        };
+    </script>
+    <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"
+          integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <link rel="stylesheet" href="./static/styles.css">
+</head>
+<body>
+    <!-- Sticky Top Navbar -->
+    <nav class="navbar navbar-expand-lg navbar-light ssm-navbar sticky-top">
+        <div class="container">
+            <a class="navbar-brand ssm-brand" href="#home" onclick="showTab('home'); return false;">
+                <i class="fas fa-atom text-info me-2"></i>Size Strain Model (SSM)
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#ssmNav"
+                    aria-controls="ssmNav" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+
+            <div class="collapse navbar-collapse" id="ssmNav">
+                <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                    <li class="nav-item">
+                        <a class="nav-link" data-tab="input" href="#input" onclick="showTab('input'); return false;">
+                            <i class="fas fa-wave-square me-1"></i>Input File
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" data-tab="iso" href="#iso" onclick="showTab('iso'); return false;">
+                            <i class="fas fa-globe me-1"></i>Isotropic Models
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" data-tab="aniso" href="#aniso" onclick="showTab('aniso'); return false;">
+                            <i class="fas fa-cubes me-1"></i>Anisotropic Models
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" data-tab="help" href="#help" onclick="showTab('help'); return false;">
+                            <i class="fas fa-circle-question me-1"></i>Help
+                        </a>
+                    </li>
+                </ul>
+
+                <div class="d-flex align-items-center gap-2">
+                    <span id="nav-srm-badge" class="badge text-bg-secondary px-3 py-2" style="cursor:pointer;"
+                          onclick="showTab('input')" title="Click to upload an instrumental standard (SRM) file">
+                        <i class="fas fa-circle-info me-1"></i>No SRM Loaded
+                    </span>
+                    <button type="button" class="btn btn-outline-danger btn-sm" onclick="clearAllData()"
+                            title="Clear all loaded data to start a new measurement">
+                        <i class="fas fa-rotate-left me-1"></i>Clear All Data
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main class="ssm-main container">
+        <!-- Global Alert Banner -->
+        <div id="global-alert-container" class="mb-3"></div>
+
+        <!-- ==================== TAB 1: HOME ==================== -->
+        <section id="tab-home" class="ssm-tab">
+            <div class="row justify-content-center">
+                <div class="col-lg-10">
+                    <div class="ssm-card mb-4 text-center">
+                        <h1 class="h2 fw-bold mb-2">Welcome to the Size Strain Model (SSM)</h1>
+                        <p class="text-muted mb-4">
+                            Open-source web calculator for X-ray diffraction (XRD) microstructural analysis using isotropic and anisotropic models.
+                            All calculations run directly in your browser for instant performance and complete data privacy.
+                        </p>
+                        <div class="d-flex flex-wrap justify-content-center gap-2">
+                            <button class="btn btn-primary" onclick="showTab('input')">
+                                <i class="fas fa-wave-square me-1"></i>1. Load Instrumental File (SRM)
+                            </button>
+                            <button class="btn btn-outline-primary" onclick="showTab('iso')">
+                                <i class="fas fa-globe me-1"></i>2. Isotropic Models
+                            </button>
+                            <button class="btn btn-outline-primary" onclick="showTab('aniso')">
+                                <i class="fas fa-cubes me-1"></i>3. Anisotropic Models
+                            </button>
+                            <button class="btn btn-outline-secondary" onclick="showTab('help')">
+                                <i class="fas fa-book me-1"></i>Theory &amp; Tutorials
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="ssm-card mb-4">
+                        <h2 class="ssm-section-title"><i class="fas fa-compass"></i>Overview &amp; Workflow</h2>
+                        <p style="text-align: justify;">
+                            <strong>SSM</strong> determines average crystallite size \(\langle D \rangle\), microstrain
+                            \(\langle \varepsilon \rangle\), uniform lattice stress \(\sigma\), and elastic strain energy density \(u\)
+                            from powder XRD peak broadening (e.g., CSV reflection lists exported from GSAS-II or peak-fitting routines).
+                        </p>
+                        <div class="row g-3 my-2">
+                            <div class="col-md-4">
+                                <div class="ssm-kpi">
+                                    <div class="ssm-kpi-label">Step 1 — Calibration</div>
+                                    <div class="fw-semibold mb-1">Instrumental Broadening</div>
+                                    <div class="ssm-kpi-sub">
+                                        Fit a Thompson–Cox–Hastings pseudo-Voigt / Caglioti curve on a standard (e.g. LaB<sub>6</sub> SRM 660)
+                                        and evaluate continuously at each experimental \(2\theta\).
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="ssm-kpi">
+                                    <div class="ssm-kpi-label">Step 2 — Modeling</div>
+                                    <div class="fw-semibold mb-1">Isotropic &amp; Anisotropic Fits</div>
+                                    <div class="ssm-kpi-sub">
+                                        Compare 6 models with standard errors, supporting compliance (\(s_{ij}\)) or stiffness
+                                        (\(c_{ij} \to S = C^{-1}\)) across all 7 crystal systems.
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="ssm-kpi">
+                                    <div class="ssm-kpi-label">Step 3 — Export</div>
+                                    <div class="fw-semibold mb-1">Structured Reports</div>
+                                    <div class="ssm-kpi-sub">
+                                        Inspect interactive Plotly plots and per-reflection tables, then export complete
+                                        <code>.csv</code> or <code>.txt</code> reports for publication.
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row g-4">
+                        <div class="col-md-6">
+                            <div class="ssm-card h-100">
+                                <h3 class="ssm-section-title"><i class="fas fa-globe"></i>Isotropic Models (UDM)</h3>
+                                <ul class="mb-0">
+                                    <li class="mb-2"><strong>WHP-UDM:</strong> Williamson–Hall Plot (Lorentzian broadening)</li>
+                                    <li class="mb-2"><strong>SSP-UDM:</strong> Size–Strain Plot (Gaussian broadening, RMS strain)</li>
+                                    <li><strong>HWP-UDM:</strong> Halder–Wagner Plot (Voigt broadening)</li>
+                                </ul>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="ssm-card h-100">
+                                <h3 class="ssm-section-title"><i class="fas fa-cubes"></i>Anisotropic Models</h3>
+                                <ul class="mb-0">
+                                    <li class="mb-2"><strong>WHP-UDSM:</strong> Uniform Deformation Stress Model (constant \(\sigma\))</li>
+                                    <li class="mb-2"><strong>WHP-UDEDM:</strong> Uniform Deformation Energy Density Model (constant \(u\))</li>
+                                    <li><strong>SSP-UDSM:</strong> Anisotropic Size–Strain Plot under uniform stress (\(\sigma_{\mathrm{rms}}\))</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 2: INPUT FILE (SRM) ==================== -->
+        <section id="tab-input" class="ssm-tab d-none">
+            <div class="row justify-content-center">
+                <div class="col-lg-10">
+                    <div class="ssm-card mb-4">
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                            <h2 class="ssm-section-title mb-0"><i class="fas fa-wave-square"></i>Instrumental Calibration (SRM)</h2>
+                        </div>
+                        <p class="text-muted small mb-4">
+                            Upload a CSV/TXT reflection list of your instrumental standard (e.g., LaB<sub>6</sub> NIST SRM 660 exported from GSAS-II) containing <code>2-theta</code> and <code>FWHM</code> (in degrees).
+                        </p>
+
+                        <form id="form-inst" onsubmit="handleInstrumentalSubmit(event)">
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label for="inst-wave" class="form-label fw-semibold">X-ray Radiation Wavelength (\(\lambda\))</label>
+                                    <select id="inst-wave" class="form-select" onchange="toggleCustomWl('inst')">
+                                        <option value="Cu">Cu Kα1 (0.154056 nm)</option>
+                                        <option value="Mo">Mo Kα1 (0.070930 nm)</option>
+                                        <option value="Co">Co Kα1 (0.178897 nm)</option>
+                                        <option value="Cr">Cr Kα1 (0.228970 nm)</option>
+                                        <option value="Fe">Fe Kα1 (0.193604 nm)</option>
+                                        <option value="Ag">Ag Kα1 (0.055941 nm)</option>
+                                        <option value="Custom">Custom wavelength (nm)</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="inst-file" class="form-label fw-semibold">Instrumental Standard File (.csv / .txt)</label>
+                                    <input type="file" id="inst-file" class="form-control" accept=".csv,.txt,.dat" required>
+                                    <div class="form-text">
+                                        Required columns: <code>2-theta</code> and <code>FWHM</code> (degrees).
+                                    </div>
+                                </div>
+                                <div class="col-md-6 d-none" id="inst-custom-wl-wrap">
+                                    <label for="inst-custom-wl" class="form-label fw-semibold">Custom Wavelength (nm)</label>
+                                    <input type="number" step="any" min="0.0001" id="inst-custom-wl" class="form-control" placeholder="e.g. 0.154056">
+                                </div>
+                            </div>
+                            <div class="d-grid mt-4">
+                                <button type="submit" class="btn btn-primary btn-lg">
+                                    <i class="fas fa-chart-line me-2"></i>Fit Instrumental File
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <!-- Instrumental Fit Results Card -->
+                    <div id="inst-result-card" class="ssm-card d-none">
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                            <h3 class="ssm-section-title mb-0"><i class="fas fa-check-circle"></i>Instrumental Calibration Results</h3>
+                            <div class="d-flex flex-wrap gap-2">
+                                <button class="btn btn-primary btn-sm" onclick="showTab('iso')">
+                                    <i class="fas fa-globe me-1"></i>Proceed to Isotropic Models
+                                </button>
+                                <button class="btn btn-outline-primary btn-sm" onclick="showTab('aniso')">
+                                    <i class="fas fa-cubes me-1"></i>Proceed to Anisotropic Models
+                                </button>
+                                <button class="btn btn-outline-danger btn-sm" onclick="clearInstrumentalOnly()">
+                                    <i class="fas fa-trash-can me-1"></i>Clear SRM
+                                </button>
+                            </div>
+                        </div>
+                        <div id="inst-kpis" class="row g-3 mb-4"></div>
+                        <div id="inst-plotly" class="ssm-plot-box mb-4"></div>
+                        <div class="d-flex justify-content-end align-items-center gap-2">
+                            <label for="inst-export-fmt" class="form-label mb-0 fw-semibold small">Export format:</label>
+                            <select id="inst-export-fmt" class="form-select form-select-sm" style="width: 110px;">
+                                <option value="csv">CSV</option>
+                                <option value="txt">TXT</option>
+                            </select>
+                            <button type="button" class="btn btn-success btn-sm px-3" onclick="exportInstrumental()">
+                                <i class="fas fa-download me-1"></i>Export Calibration
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 3: ISOTROPIC MODELS ==================== -->
+        <section id="tab-iso" class="ssm-tab d-none">
+            <div class="row justify-content-center">
+                <div class="col-lg-10">
+                    <div class="ssm-card mb-4">
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                            <h2 class="ssm-section-title mb-0"><i class="fas fa-globe"></i>Isotropic Models (UDM)</h2>
+                        </div>
+
+                        <div id="iso-srm-banner" class="mb-3"></div>
+
+                        <form id="form-iso" onsubmit="handleIsotropicSubmit(event)">
+                            <div class="row g-3">
+                                <div class="col-md-4">
+                                    <label for="iso-wave" class="form-label fw-semibold">X-ray Wavelength (\(\lambda\))</label>
+                                    <select id="iso-wave" class="form-select" onchange="toggleCustomWl('iso')">
+                                        <option value="Cu">Cu Kα1 (0.154056 nm)</option>
+                                        <option value="Mo">Mo Kα1 (0.070930 nm)</option>
+                                        <option value="Co">Co Kα1 (0.178897 nm)</option>
+                                        <option value="Cr">Cr Kα1 (0.228970 nm)</option>
+                                        <option value="Fe">Fe Kα1 (0.193604 nm)</option>
+                                        <option value="Ag">Ag Kα1 (0.055941 nm)</option>
+                                        <option value="Custom">Custom wavelength (nm)</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="iso-k" class="form-label fw-semibold">Shape Factor (\(K\))</label>
+                                    <input id="iso-k" type="number" step="any" min="0.01" value="0.9" class="form-control" required>
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="iso-model" class="form-label fw-semibold">Select Isotropic Model</label>
+                                    <select id="iso-model" class="form-select">
+                                        <option value="WHP">WHP-UDM — Williamson–Hall (Lorentzian)</option>
+                                        <option value="SSP">SSP-UDM — Size–Strain Plot (Gaussian)</option>
+                                        <option value="HWP">HWP-UDM — Halder–Wagner (Voigt)</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4 d-none" id="iso-custom-wl-wrap">
+                                    <label for="iso-custom-wl" class="form-label fw-semibold">Custom Wavelength (nm)</label>
+                                    <input type="number" step="any" min="0.0001" id="iso-custom-wl" class="form-control" placeholder="e.g. 0.154056">
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="iso-deconv" class="form-label fw-semibold">Instrumental Subtraction</label>
+                                    <select id="iso-deconv" class="form-select">
+                                        <option value="auto">Automatic (matches model profile)</option>
+                                        <option value="linear">Linear: β_obs − β_inst (Lorentzian)</option>
+                                        <option value="quadratic">Quadratic: √(β_obs² − β_inst²) (Gaussian)</option>
+                                        <option value="parabolic">Parabolic: β_obs − β_inst²/β_obs (Voigt)</option>
+                                        <option value="none">None (use raw FWHM)</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="iso-file" class="form-label fw-semibold">Experimental Diffraction File (.csv / .txt)</label>
+                                    <input type="file" id="iso-file" class="form-control" accept=".csv,.txt,.dat" required>
+                                    <div class="form-text" id="iso-file-status">
+                                        Required columns: <code>2-theta</code> and <code>FWHM</code> (degrees).
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="d-grid mt-4">
+                                <button type="submit" class="btn btn-primary btn-lg">
+                                    <i class="fas fa-play me-2"></i>Fit Isotropic Model
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div id="iso-result-card" class="ssm-card d-none"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 4: ANISOTROPIC MODELS ==================== -->
+        <section id="tab-aniso" class="ssm-tab d-none">
+            <div class="row justify-content-center">
+                <div class="col-lg-10">
+                    <div class="ssm-card mb-4">
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                            <h2 class="ssm-section-title mb-0"><i class="fas fa-cubes"></i>Anisotropic Models (UDSM / UDEDM / SSP-UDSM)</h2>
+                            <div class="d-flex flex-wrap gap-2">
+                                <button type="button" class="btn btn-sm btn-outline-info" onclick="loadCoFe2O4Preset()">
+                                    <i class="fas fa-flask me-1"></i>Load CoFe<sub>2</sub>O<sub>4</sub> Constants
+                                </button>
+                            </div>
+                        </div>
+
+                        <div id="aniso-srm-banner" class="mb-3"></div>
+
+                        <form id="form-aniso" onsubmit="handleAnisotropicSubmit(event)">
+                            <div class="row g-3 mb-4">
+                                <div class="col-md-4">
+                                    <label for="aniso-wave" class="form-label fw-semibold">X-ray Wavelength (\(\lambda\))</label>
+                                    <select id="aniso-wave" class="form-select" onchange="toggleCustomWl('aniso')">
+                                        <option value="Cu">Cu Kα1 (0.154056 nm)</option>
+                                        <option value="Mo">Mo Kα1 (0.070930 nm)</option>
+                                        <option value="Co">Co Kα1 (0.178897 nm)</option>
+                                        <option value="Cr">Cr Kα1 (0.228970 nm)</option>
+                                        <option value="Fe">Fe Kα1 (0.193604 nm)</option>
+                                        <option value="Ag">Ag Kα1 (0.055941 nm)</option>
+                                        <option value="Custom">Custom wavelength (nm)</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="aniso-k" class="form-label fw-semibold">Shape Factor (\(K\))</label>
+                                    <input id="aniso-k" type="number" step="any" min="0.01" value="0.9" class="form-control" required>
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="aniso-model" class="form-label fw-semibold">Select Anisotropic Model</label>
+                                    <select id="aniso-model" class="form-select">
+                                        <option value="WHP-UDSM">WHP-UDSM — Uniform Deformation Stress</option>
+                                        <option value="WHP-UDEDM">WHP-UDEDM — Uniform Deformation Energy Density</option>
+                                        <option value="SSP-UDSM">SSP-UDSM — Anisotropic Size–Strain Plot (Stress)</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4 d-none" id="aniso-custom-wl-wrap">
+                                    <label for="aniso-custom-wl" class="form-label fw-semibold">Custom Wavelength (nm)</label>
+                                    <input type="number" step="any" min="0.0001" id="aniso-custom-wl" class="form-control" placeholder="e.g. 0.154056">
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="aniso-deconv" class="form-label fw-semibold">Instrumental Subtraction</label>
+                                    <select id="aniso-deconv" class="form-select">
+                                        <option value="auto">Automatic (linear for WHP, quadratic for SSP)</option>
+                                        <option value="linear">Linear: β_obs − β_inst</option>
+                                        <option value="quadratic">Quadratic: √(β_obs² − β_inst²)</option>
+                                        <option value="parabolic">Parabolic: β_obs − β_inst²/β_obs</option>
+                                        <option value="none">None (use raw FWHM)</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="aniso-file" class="form-label fw-semibold">Experimental File (.csv / .txt with h, k, l)</label>
+                                    <input type="file" id="aniso-file" class="form-control" accept=".csv,.txt,.dat" required>
+                                    <div class="form-text" id="aniso-file-status">
+                                        Required columns: <code>2-theta</code>, <code>FWHM</code>, <code>h</code>, <code>k</code>, <code>l</code>.
+                                    </div>
+                                </div>
+                            </div>
+
+                            <hr class="my-4">
+
+                            <h3 class="h5 fw-bold mb-3">
+                                <i class="fas fa-table-cells text-info me-2"></i>Elastic Constants &amp; Crystal Symmetry
+                            </h3>
+                            <div class="row g-3 mb-3">
+                                <div class="col-md-5">
+                                    <label for="crystal-system" class="form-label fw-semibold">Crystal System</label>
+                                    <select id="crystal-system" class="form-select" onchange="renderElasticInputs()">
+                                        <option value="cubic">Cubic (all classes)</option>
+                                        <option value="hexagonal">Hexagonal (all classes)</option>
+                                        <option value="tetragonal_high">Tetragonal (4/mmm, 4mm, 422, -42m)</option>
+                                        <option value="tetragonal_low">Tetragonal (4, -4, 4/m)</option>
+                                        <option value="trigonal_high">Trigonal (3m, 32, -3m)</option>
+                                        <option value="trigonal_low">Trigonal (3, -3)</option>
+                                        <option value="orthorhombic">Orthorhombic (all classes)</option>
+                                        <option value="monoclinic">Monoclinic (unique axis b)</option>
+                                        <option value="triclinic">Triclinic / General 6×6</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="elastic-type" class="form-label fw-semibold">Tensor Type</label>
+                                    <select id="elastic-type" class="form-select" onchange="updateUnitsAndLabels()">
+                                        <option value="S">Compliance (s_ij)</option>
+                                        <option value="C">Stiffness (c_ij → auto S = C⁻¹)</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-3">
+                                    <label for="elastic-unit" class="form-label fw-semibold">Units</label>
+                                    <select id="elastic-unit" class="form-select"></select>
+                                </div>
+                            </div>
+
+                            <div class="p-3 bg-light border rounded-3 mb-3">
+                                <div class="small text-muted mb-2" id="elastic-hint"></div>
+                                <div id="elastic-fields"></div>
+                            </div>
+
+                            <div id="lattice-panel" class="p-3 bg-light border rounded-3 mb-4 d-none">
+                                <div class="fw-semibold small mb-2">
+                                    <i class="fas fa-ruler-combined text-info me-1"></i>
+                                    Unit Cell Parameters (required for exact reciprocal-lattice direction cosines \(\alpha_1, \alpha_2, \alpha_3\))
+                                </div>
+                                <div class="row g-2">
+                                    <div class="col-4 col-md-2" id="lat-a-wrap">
+                                        <label class="form-label small mb-1" for="lat-a">a (Å or nm)</label>
+                                        <input type="number" step="any" min="0.0001" class="form-control form-control-sm" id="lat-a" value="1">
+                                    </div>
+                                    <div class="col-4 col-md-2" id="lat-b-wrap">
+                                        <label class="form-label small mb-1" for="lat-b">b (Å or nm)</label>
+                                        <input type="number" step="any" min="0.0001" class="form-control form-control-sm" id="lat-b" value="1">
+                                    </div>
+                                    <div class="col-4 col-md-2" id="lat-c-wrap">
+                                        <label class="form-label small mb-1" for="lat-c">c (Å or nm)</label>
+                                        <input type="number" step="any" min="0.0001" class="form-control form-control-sm" id="lat-c" value="1">
+                                    </div>
+                                    <div class="col-4 col-md-2" id="lat-alpha-wrap">
+                                        <label class="form-label small mb-1" for="lat-alpha">α (°)</label>
+                                        <input type="number" step="any" min="1" max="179" class="form-control form-control-sm" id="lat-alpha" value="90">
+                                    </div>
+                                    <div class="col-4 col-md-2" id="lat-beta-wrap">
+                                        <label class="form-label small mb-1" for="lat-beta">β (°)</label>
+                                        <input type="number" step="any" min="1" max="179" class="form-control form-control-sm" id="lat-beta" value="90">
+                                    </div>
+                                    <div class="col-4 col-md-2" id="lat-gamma-wrap">
+                                        <label class="form-label small mb-1" for="lat-gamma">γ (°)</label>
+                                        <input type="number" step="any" min="1" max="179" class="form-control form-control-sm" id="lat-gamma" value="90">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="d-grid">
+                                <button type="submit" class="btn btn-primary btn-lg">
+                                    <i class="fas fa-play me-2"></i>Fit Anisotropic Model
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div id="aniso-result-card" class="ssm-card d-none"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 5: HELP ==================== -->
+        <section id="tab-help" class="ssm-tab d-none">
+            <div class="row justify-content-center">
+                <div class="col-lg-10">
+                    <div class="ssm-card mb-4">
+                        <h1 class="ssm-section-title"><i class="fas fa-book-open"></i>Help, Theory &amp; Tutorials</h1>
+                        <p class="mb-0" style="text-align: justify;">
+                            Welcome to the <strong>Size Strain Model (SSM)</strong> documentation. Upload a CSV/TXT reflection list containing
+                            <code>2-theta</code> and <code>FWHM</code> (in degrees) for isotropic models, plus Miller indices
+                            <code>h, k, l</code> and elastic compliance (\(s_{ij}\)) or stiffness (\(c_{ij}\)) constants for anisotropic models.
+                        </p>
+                    </div>
+
+                    <div class="ssm-card mb-4">
+                        <h2 class="ssm-section-title"><i class="fas fa-globe"></i>Isotropic &amp; Anisotropic Equations</h2>
+                        <div class="accordion" id="helpAccordion">
+                            <div class="accordion-item">
+                                <h3 class="accordion-header">
+                                    <button class="accordion-button collapsed help-accordion-btn" type="button" data-bs-toggle="collapse" data-bs-target="#hWHP">
+                                        WHP-UDM — Williamson–Hall (Lorentzian)
+                                    </button>
+                                </h3>
+                                <div id="hWHP" class="accordion-collapse collapse" data-bs-parent="#helpAccordion">
+                                    <div class="accordion-body help-content">
+                                        \[ \frac{\beta_{hkl}\cos\theta_{hkl}}{\lambda} = \frac{K}{\langle D \rangle} + \langle \varepsilon \rangle \frac{4\sin\theta_{hkl}}{\lambda}. \]
+                                        <p>Slope = \(\langle \varepsilon \rangle\), intercept = \(K / \langle D \rangle\).</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="accordion-item">
+                                <h3 class="accordion-header">
+                                    <button class="accordion-button collapsed help-accordion-btn" type="button" data-bs-toggle="collapse" data-bs-target="#hSSP">
+                                        SSP-UDM — Size–Strain Plot (Gaussian)
+                                    </button>
+                                </h3>
+                                <div id="hSSP" class="accordion-collapse collapse" data-bs-parent="#helpAccordion">
+                                    <div class="accordion-body help-content">
+                                        \[ \left(\frac{d_{hkl}\beta_{hkl}\cos\theta_{hkl}}{\lambda}\right)^2 = \left(\frac{K}{\langle D \rangle}\right)^2 d_{hkl}^2 + 2\pi\langle \varepsilon \rangle_{\mathrm{rms}}^2. \]
+                                        <p>Slope = \((K/\langle D \rangle)^2\), intercept = \(2\pi\langle \varepsilon \rangle_{\mathrm{rms}}^2\).</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="accordion-item">
+                                <h3 class="accordion-header">
+                                    <button class="accordion-button collapsed help-accordion-btn" type="button" data-bs-toggle="collapse" data-bs-target="#hHWP">
+                                        HWP-UDM — Halder–Wagner Plot (Voigt)
+                                    </button>
+                                </h3>
+                                <div id="hHWP" class="accordion-collapse collapse" data-bs-parent="#helpAccordion">
+                                    <div class="accordion-body help-content">
+                                        \[ \left(\frac{\beta^*_{hkl}}{d^*}\right)^2 = \frac{K}{\langle D \rangle}\left(\frac{\beta^*_{hkl}}{ {d^*}^2 }\right) + 4\langle \varepsilon \rangle^2. \]
+                                        <p>Slope = \(K/\langle D \rangle\), intercept = \(4\langle \varepsilon \rangle^2\).</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="accordion-item">
+                                <h3 class="accordion-header">
+                                    <button class="accordion-button collapsed help-accordion-btn" type="button" data-bs-toggle="collapse" data-bs-target="#hAniso">
+                                        Anisotropic Models (WHP-UDSM, WHP-UDEDM, SSP-UDSM &amp; \(E_{hkl}\))
+                                    </button>
+                                </h3>
+                                <div id="hAniso" class="accordion-collapse collapse" data-bs-parent="#helpAccordion">
+                                    <div class="accordion-body help-content">
+                                        <p>Directional Young's modulus via Voigt tensor contraction (\(S = C^{-1}\), \(\mathbf{v} = [\alpha_1^2, \alpha_2^2, \alpha_3^2, \alpha_2\alpha_3, \alpha_3\alpha_1, \alpha_1\alpha_2]^T\)):</p>
+                                        \[ \frac{1}{E_{hkl}} = \mathbf{v}^T S \mathbf{v}. \]
+                                        \[ \text{WHP-UDSM:}\quad \frac{\beta_{hkl}\cos\theta_{hkl}}{\lambda} = \frac{K}{\langle D \rangle} + \sigma\frac{4\sin\theta_{hkl}}{\lambda E_{hkl}}, \qquad \varepsilon_{hkl} = \frac{\sigma}{E_{hkl}}. \]
+                                        \[ \text{WHP-UDEDM:}\quad \frac{\beta_{hkl}\cos\theta_{hkl}}{\lambda} = \frac{K}{\langle D \rangle} + \sqrt{u}\frac{4\sqrt{2}\sin\theta_{hkl}}{\lambda\sqrt{E_{hkl}}}, \qquad \varepsilon_{hkl} = \sqrt{\frac{2u}{E_{hkl}}}. \]
+                                        \[ \text{SSP-UDSM:}\quad \left(E_{hkl}\frac{d_{hkl}\beta_{hkl}\cos\theta_{hkl}}{\lambda}\right)^2 = \left(\frac{K}{\langle D \rangle}\right)^2 (E_{hkl} d_{hkl})^2 + 2\pi\sigma_{\mathrm{rms}}^2, \qquad \varepsilon_{\mathrm{rms},hkl} = \frac{\sigma_{\mathrm{rms}}}{E_{hkl}}. \]
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="accordion-item">
+                                <h3 class="accordion-header">
+                                    <button class="accordion-button collapsed help-accordion-btn" type="button" data-bs-toggle="collapse" data-bs-target="#hGSAS">
+                                        GSAS-II Export Tutorial (CoFe<sub>2</sub>O<sub>4</sub> Example)
+                                    </button>
+                                </h3>
+                                <div id="hGSAS" class="accordion-collapse collapse" data-bs-parent="#helpAccordion">
+                                    <div class="accordion-body help-content">
+                                        <p>
+                                            Recommended official <strong>GSAS-II</strong> tutorial datasets
+                                            (<a href="https://advancedphotonsource.github.io/GSAS-II-tutorials/" target="_blank" rel="noopener noreferrer">GSAS-II Tutorials</a>):
+                                            use <strong>LaB<sub>6</sub> (SRM 660 / CWInstDemo)</strong> for instrumental calibration and
+                                            <strong>Fluoroapatite (FAP, hexagonal \(P6_3/m\))</strong> for laboratory Cu Kα powder refinement.
+                                        </p>
+                                        <p>1. In GSAS-II, choose <strong>Export → Powder data as → CSV reflection list</strong>:</p>
+                                        <p class="text-center"><img src="./static/img4.png" class="help-img" style="max-width:560px;" alt="GSAS-II export"></p>
+                                        <p>2. Keep only the phase of interest and upload the exported <code>.csv</code> file directly into SSM.</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row g-4">
+                        <div class="col-md-5">
+                            <div class="ssm-card h-100">
+                                <h2 id="help-resources-title" class="ssm-section-title"><i class="fas fa-download"></i>Desktop Executable &amp; Tutorials</h2>
+                                <p id="help-resources-desc" class="small text-muted">
+                                    Run SSM locally on Windows or obtain official benchmark diffraction datasets from GSAS-II:
+                                </p>
+                                <div class="d-grid gap-2">
+                                    <a id="help-exe-download" href="https://github.com/ssm-lrx/SizeStrainModel/releases/latest/download/SizeStrainModel.exe"
+                                       target="_blank" rel="noopener noreferrer" class="btn btn-success">
+                                        <i class="fas fa-desktop me-2"></i>Download SizeStrainModel.exe (Windows)
+                                    </a>
+                                    <a href="https://advancedphotonsource.github.io/GSAS-II-tutorials/"
+                                       target="_blank" rel="noopener noreferrer" class="btn btn-outline-primary">
+                                        <i class="fas fa-external-link-alt me-2"></i>Official GSAS-II Tutorial Datasets
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-7">
+                            <div class="ssm-card h-100">
+                                <h2 class="ssm-section-title"><i class="fas fa-bookmark"></i>Key References</h2>
+                                <ol class="small mb-0 ps-3">
+                                    <li>Scherrer, P. (1918). <em>Nachr. Ges. Wiss. Göttingen</em>, 26, 98–100.</li>
+                                    <li>Stokes, A. R. &amp; Wilson, A. J. C. (1944). <em>Proc. Phys. Soc.</em>, 56, 174.</li>
+                                    <li>Williamson, G. K. &amp; Hall, W. H. (1953). <em>Acta Metall.</em>, 1, 22–31.</li>
+                                    <li>Halder, N. C. &amp; Wagner, C. N. J. (1966). <em>Acta Cryst.</em>, 20, 312–313.</li>
+                                    <li>Thompson, P., Cox, D. E. &amp; Hastings, J. B. (1987). <em>J. Appl. Cryst.</em>, 20, 79–83.</li>
+                                    <li>Langford, J. I., Louër, D. &amp; Scardi, P. (2000). <em>J. Appl. Cryst.</em>, 33, 964–974.</li>
+                                    <li>Nye, J. F. (1985). <em>Physical Properties of Crystals</em>. Oxford University Press.</li>
+                                    <li>Maia, A. O. G. et al. (2021). <em>J. Sol-Gel Sci. Technol.</em>, 99, 527–533.</li>
+                                </ol>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="ssm-footer">
+        Copyright © 2023–2026 | Laboratório de Raios X — Universidade Federal do Ceará (UFC) | Developed by Carlos Henrique
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+            integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
+    <script src="./ssm_engine.js"></script>
+    <script src="./app.js"></script>
+</body>
+</html>

@@ -1,0 +1,364 @@
+{% extends 'base.html' %}
+
+{% block title %}Anisotropic Models — SSM{% endblock %}
+
+{% block body %}
+<div class="row justify-content-center">
+    <div class="col-lg-10">
+        <div class="ssm-card">
+            <h2 class="ssm-section-title"><i class="fas fa-cubes"></i>Anisotropic Models (UDSM / UDEDM / SSP-UDSM)</h2>
+
+            {% if inst_state %}
+                <div class="alert alert-success py-2 small d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <span>
+                        <i class="fas fa-check-circle me-1"></i>
+                        Using instrumental calibration from <strong>{{ inst_state.filename or 'SRM' }}</strong>
+                        (R² = {{ '%.5f'|format(inst_state.r_squared) }}).
+                    </span>
+                    <a href="{{ url_for('input_file') }}" class="alert-link">Change</a>
+                </div>
+            {% else %}
+                <div class="alert alert-warning py-2 small">
+                    <i class="fas fa-triangle-exclamation me-1"></i>
+                    No instrumental standard (SRM) loaded. You can still fit using raw FWHM, or
+                    <a href="{{ url_for('input_file') }}" class="alert-link">upload an instrumental file first</a>.
+                </div>
+            {% endif %}
+
+            <form action="{{ url_for('plot_anisotropic') }}" method="post" enctype="multipart/form-data">
+                <!-- Section 1: Experimental Parameters -->
+                <div class="row g-3 mb-4">
+                    <div class="col-md-4">
+                        <label for="wave" class="form-label fw-semibold">X-ray Wavelength (\(\lambda\))</label>
+                        <select id="wave" name="wavelength" class="form-select" onchange="toggleCustomWl(this.value)">
+                            {% for code, info in wavelengths.items() %}
+                                <option value="{{ code }}">{{ info[1] }}</option>
+                            {% endfor %}
+                            <option value="Custom">Custom wavelength (nm)</option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label for="formfactor" class="form-label fw-semibold">Shape Factor (\(K\))</label>
+                        <input id="formfactor" name="formfactor" type="number" step="any" min="0.01"
+                               value="0.9" class="form-control" required>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label for="modelo2" class="form-label fw-semibold">Select Anisotropic Model</label>
+                        <select id="modelo2" name="selecao_modelo" class="form-select">
+                            <option value="WHP-UDSM">WHP-UDSM — Uniform Deformation Stress</option>
+                            <option value="WHP-UDEDM">WHP-UDEDM — Uniform Deformation Energy Density</option>
+                            <option value="SSP-UDSM">SSP-UDSM — Anisotropic Size–Strain Plot (Stress)</option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-4 d-none" id="custom-wl-group">
+                        <label for="custom_wavelength" class="form-label fw-semibold">Custom Wavelength (nm)</label>
+                        <input type="number" step="any" min="0.0001" id="custom_wavelength" name="custom_wavelength"
+                               class="form-control" placeholder="e.g. 0.154056">
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="deconv_mode" class="form-label fw-semibold">Instrumental Subtraction</label>
+                        <select id="deconv_mode" name="deconv_mode" class="form-select">
+                            <option value="auto">Automatic (linear for WHP, quadratic for SSP)</option>
+                            <option value="linear">Linear: β_obs − β_inst</option>
+                            <option value="quadratic">Quadratic: √(β_obs² − β_inst²)</option>
+                            <option value="parabolic">Parabolic: β_obs − β_inst²/β_obs</option>
+                            <option value="none">None (use raw FWHM)</option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="expFile" class="form-label fw-semibold">Experimental File (.csv / .txt with h, k, l)</label>
+                        <input type="file" id="expFile" name="file" class="form-control" accept=".csv,.txt,.dat" required>
+                        <div class="form-text">
+                            Required columns: <code>2-theta</code>, <code>FWHM</code>, <code>h</code>, <code>k</code>, <code>l</code>.
+                        </div>
+                    </div>
+                </div>
+
+                <hr class="my-4">
+
+                <!-- Section 2: Elastic Constants (S or C) & Crystal System -->
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                    <h3 class="h5 fw-bold mb-0">
+                        <i class="fas fa-table-cells text-info me-2"></i>Elastic Constants &amp; Crystal Symmetry
+                    </h3>
+                    <button type="button" class="btn btn-sm btn-outline-info" onclick="loadCoFe2O4Preset()">
+                        <i class="fas fa-flask me-1"></i>Load CoFe<sub>2</sub>O<sub>4</sub> Example (Paper)
+                    </button>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-5">
+                        <label for="crystal_system" class="form-label fw-semibold">Crystal System</label>
+                        <select id="crystal_system" name="crystal_system" class="form-select" onchange="renderElasticInputs()">
+                            {% for key, label in crystal_systems.items() %}
+                                <option value="{{ key }}" {% if saved_elastic.crystal_system == key %}selected{% endif %}>
+                                    {{ label }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label for="elastic_type" class="form-label fw-semibold">Tensor Type</label>
+                        <select id="elastic_type" name="elastic_type" class="form-select" onchange="updateUnitsAndLabels()">
+                            <option value="S" {% if saved_elastic.input_type == 'S' %}selected{% endif %}>
+                                Compliance (s_ij)
+                            </option>
+                            <option value="C" {% if saved_elastic.input_type == 'C' %}selected{% endif %}>
+                                Stiffness (c_ij → auto S = C⁻¹)
+                            </option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-3">
+                        <label for="elastic_unit" class="form-label fw-semibold">Units</label>
+                        <select id="elastic_unit" name="elastic_unit" class="form-select"></select>
+                    </div>
+                </div>
+
+                <!-- Dynamic independent constants container -->
+                <div class="p-3 bg-light border rounded-3 mb-3">
+                    <div class="small text-muted mb-2" id="elastic-hint"></div>
+                    <div id="elastic-fields"></div>
+                </div>
+
+                <!-- Dynamic lattice parameters (shown for non-cubic systems) -->
+                <div id="lattice-panel" class="p-3 bg-light border rounded-3 mb-4 d-none">
+                    <div class="fw-semibold small mb-2">
+                        <i class="fas fa-ruler-combined text-info me-1"></i>
+                        Unit Cell Parameters (required for exact reciprocal-lattice direction cosines \(\alpha_1, \alpha_2, \alpha_3\))
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-4 col-md-2" id="lat-a-wrap">
+                            <label class="form-label small mb-1" for="lat_a">a (Å or nm)</label>
+                            <input type="number" step="any" min="0.0001" class="form-control form-control-sm"
+                                   id="lat_a" name="lat_a" value="{{ saved_elastic.lattice.a }}">
+                        </div>
+                        <div class="col-4 col-md-2" id="lat-b-wrap">
+                            <label class="form-label small mb-1" for="lat_b">b (Å or nm)</label>
+                            <input type="number" step="any" min="0.0001" class="form-control form-control-sm"
+                                   id="lat_b" name="lat_b" value="{{ saved_elastic.lattice.b }}">
+                        </div>
+                        <div class="col-4 col-md-2" id="lat-c-wrap">
+                            <label class="form-label small mb-1" for="lat_c">c (Å or nm)</label>
+                            <input type="number" step="any" min="0.0001" class="form-control form-control-sm"
+                                   id="lat_c" name="lat_c" value="{{ saved_elastic.lattice.c }}">
+                        </div>
+                        <div class="col-4 col-md-2" id="lat-alpha-wrap">
+                            <label class="form-label small mb-1" for="lat_alpha">α (°)</label>
+                            <input type="number" step="any" min="1" max="179" class="form-control form-control-sm"
+                                   id="lat_alpha" name="lat_alpha" value="{{ saved_elastic.lattice.alpha }}">
+                        </div>
+                        <div class="col-4 col-md-2" id="lat-beta-wrap">
+                            <label class="form-label small mb-1" for="lat_beta">β (°)</label>
+                            <input type="number" step="any" min="1" max="179" class="form-control form-control-sm"
+                                   id="lat_beta" name="lat_beta" value="{{ saved_elastic.lattice.beta }}">
+                        </div>
+                        <div class="col-4 col-md-2" id="lat-gamma-wrap">
+                            <label class="form-label small mb-1" for="lat_gamma">γ (°)</label>
+                            <input type="number" step="any" min="1" max="179" class="form-control form-control-sm"
+                                   id="lat_gamma" name="lat_gamma" value="{{ saved_elastic.lattice.gamma }}">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-grid">
+                    <button type="submit" class="btn btn-primary btn-lg">
+                        <i class="fas fa-play me-2"></i>Fit Anisotropic Model
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const SAVED_VALUES = {{ saved_elastic['values'] | tojson }};
+const SAVED_UNIT = {{ saved_elastic['unit'] | tojson }};
+
+const SYSTEM_CONSTANTS = {
+    cubic: {
+        keys: ['11', '12', '44'],
+        hint: 'Cubic symmetry requires 3 independent constants. Symmetry relations (s22=s33=s11, s55=s66=s44, etc.) are applied automatically.',
+        lattice: []
+    },
+    hexagonal: {
+        keys: ['11', '12', '13', '33', '44'],
+        hint: 'Hexagonal symmetry requires 5 independent constants. s66 = 2(s11−s12) or c66 = (c11−c12)/2 is filled automatically (γ = 120°).',
+        lattice: ['a', 'c']
+    },
+    tetragonal_high: {
+        keys: ['11', '12', '13', '33', '44', '66'],
+        hint: 'Tetragonal high-symmetry classes (4/mmm, 4mm, 422, -42m) require 6 independent constants.',
+        lattice: ['a', 'c']
+    },
+    tetragonal_low: {
+        keys: ['11', '12', '13', '33', '44', '66', '16'],
+        hint: 'Tetragonal low-symmetry classes (4, -4, 4/m) require 7 independent constants (with 26 = −16).',
+        lattice: ['a', 'c']
+    },
+    trigonal_high: {
+        keys: ['11', '12', '13', '33', '44', '14'],
+        hint: 'Trigonal classes (3m, 32, -3m) require 6 independent constants (Voigt coupling factors for 56 and 66 are handled automatically).',
+        lattice: ['a', 'c']
+    },
+    trigonal_low: {
+        keys: ['11', '12', '13', '33', '44', '14', '15'],
+        hint: 'Trigonal classes (3, -3) require 7 independent constants.',
+        lattice: ['a', 'c']
+    },
+    orthorhombic: {
+        keys: ['11', '12', '13', '22', '23', '33', '44', '55', '66'],
+        hint: 'Orthorhombic symmetry requires 9 independent constants.',
+        lattice: ['a', 'b', 'c']
+    },
+    monoclinic: {
+        keys: ['11', '12', '13', '15', '22', '23', '25', '33', '35', '44', '46', '55', '66'],
+        hint: 'Monoclinic symmetry (unique axis b) requires 13 independent constants.',
+        lattice: ['a', 'b', 'c', 'beta']
+    },
+    triclinic: {
+        keys: null,
+        hint: 'Triclinic / General symmetric 6×6 matrix (21 independent upper-triangular constants; lower triangle mirrors automatically).',
+        lattice: ['a', 'b', 'c', 'alpha', 'beta', 'gamma']
+    }
+};
+
+function toggleCustomWl(val) {
+    const grp = document.getElementById('custom-wl-group');
+    const inp = document.getElementById('custom_wavelength');
+    if (val === 'Custom') {
+        grp.classList.remove('d-none');
+        inp.required = true;
+    } else {
+        grp.classList.add('d-none');
+        inp.required = false;
+    }
+}
+
+function getCurrentFormValues() {
+    const current = Object.assign({}, SAVED_VALUES);
+    document.querySelectorAll('#elastic-fields input[name^="el_"]').forEach(inp => {
+        const key = inp.name.replace('el_', '');
+        if (inp.value !== '') current[key] = inp.value;
+    });
+    return current;
+}
+
+function populateUnits(selectedUnit) {
+    const type = document.getElementById('elastic_type').value;
+    const unitSel = document.getElementById('elastic_unit');
+    const options = type === 'S'
+        ? [['TPa-1', 'TPa⁻¹ (10⁻¹² Pa⁻¹)'], ['GPa-1', 'GPa⁻¹ (10⁻⁹ Pa⁻¹)']]
+        : [['GPa', 'GPa (10⁹ Pa)'], ['TPa', 'TPa (10¹² Pa)']];
+    unitSel.innerHTML = '';
+    options.forEach(([val, lbl]) => {
+        const opt = document.createElement('option');
+        opt.value = val;
+        opt.textContent = lbl;
+        if (val === selectedUnit) opt.selected = true;
+        unitSel.appendChild(opt);
+    });
+}
+
+function updateUnitsAndLabels() {
+    const type = document.getElementById('elastic_type').value;
+    populateUnits(type === 'S' ? 'TPa-1' : 'GPa');
+    renderElasticInputs();
+}
+
+function renderElasticInputs() {
+    const sys = document.getElementById('crystal_system').value;
+    const type = document.getElementById('elastic_type').value;
+    const prefix = type === 'S' ? 's' : 'c';
+    const spec = SYSTEM_CONSTANTS[sys];
+    const currentVals = getCurrentFormValues();
+
+    document.getElementById('elastic-hint').textContent = spec.hint;
+    const container = document.getElementById('elastic-fields');
+    container.innerHTML = '';
+
+    if (spec.keys) {
+        const grid = document.createElement('div');
+        grid.className = 'elastic-grid';
+        spec.keys.forEach(k => {
+            const val = currentVals[k] !== undefined ? currentVals[k] : '';
+            const item = document.createElement('div');
+            item.innerHTML = `
+                <label class="form-label small fw-semibold mb-1" for="el_${k}">
+                    ${prefix}<sub>${k}</sub>
+                </label>
+                <input type="number" step="any" class="form-control form-control-sm"
+                       id="el_${k}" name="el_${k}" value="${val}" placeholder="0" required>
+            `;
+            grid.appendChild(item);
+        });
+        container.appendChild(grid);
+    } else {
+        // Full upper-triangular 6x6 table for triclinic
+        const wrapper = document.createElement('div');
+        wrapper.className = 'table-responsive';
+        let html = '<table class="table table-sm table-borderless matrix-table mb-0"><tbody>';
+        for (let i = 1; i <= 6; i++) {
+            html += '<tr>';
+            for (let j = 1; j <= 6; j++) {
+                if (j < i) {
+                    html += `<td><input type="text" class="form-control form-control-sm matrix-cell-disabled" value="=${prefix}${j}${i}" disabled></td>`;
+                } else {
+                    const k = `${i}${j}`;
+                    const val = currentVals[k] !== undefined ? currentVals[k] : '0';
+                    html += `<td><input type="number" step="any" class="form-control form-control-sm"
+                                name="el_${k}" value="${val}" title="${prefix}_${k}" placeholder="${prefix}${k}"></td>`;
+                }
+            }
+            html += '</tr>';
+        }
+        html += '</tbody></table>';
+        wrapper.innerHTML = html;
+        container.appendChild(wrapper);
+    }
+
+    // Show/hide lattice parameters needed for this crystal system
+    const latPanel = document.getElementById('lattice-panel');
+    const allLat = ['a', 'b', 'c', 'alpha', 'beta', 'gamma'];
+    if (spec.lattice.length === 0) {
+        latPanel.classList.add('d-none');
+    } else {
+        latPanel.classList.remove('d-none');
+        allLat.forEach(p => {
+            const wrap = document.getElementById(`lat-${p}-wrap`);
+            if (spec.lattice.includes(p)) {
+                wrap.classList.remove('d-none');
+            } else {
+                wrap.classList.add('d-none');
+            }
+        });
+    }
+}
+
+function loadCoFe2O4Preset() {
+    document.getElementById('crystal_system').value = 'cubic';
+    document.getElementById('elastic_type').value = 'S';
+    populateUnits('TPa-1');
+    SAVED_VALUES['11'] = 6.8;
+    SAVED_VALUES['12'] = -2.2;
+    SAVED_VALUES['44'] = 12.2;
+    renderElasticInputs();
+    document.getElementById('el_11').value = '6.8';
+    document.getElementById('el_12').value = '-2.2';
+    document.getElementById('el_44').value = '12.2';
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    populateUnits(SAVED_UNIT);
+    renderElasticInputs();
+});
+</script>
+{% endblock %}

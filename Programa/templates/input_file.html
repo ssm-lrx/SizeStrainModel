@@ -1,0 +1,97 @@
+{% extends 'base.html' %}
+
+{% block title %}Instrumental Calibration — SSM{% endblock %}
+
+{% block body %}
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <div class="ssm-card mb-4">
+            <h2 class="ssm-section-title"><i class="fas fa-wave-square"></i>Instrumental Calibration (SRM)</h2>
+            <p class="text-muted small mb-4">
+                Upload a CSV or TXT reflection list of your instrumental standard (e.g., LaB<sub>6</sub> SRM660) containing
+                <code>2-theta</code> (degrees) and <code>FWHM</code> (degrees) columns. The fitted curve will be evaluated at each
+                experimental peak angle to subtract instrumental broadening.
+            </p>
+
+            <form action="{{ url_for('import_instrumental_file') }}" method="post" enctype="multipart/form-data">
+                <div class="mb-3">
+                    <label for="wave" class="form-label fw-semibold">X-ray Radiation Wavelength (\(\lambda\))</label>
+                    <select id="wave" name="wavelength" class="form-select" onchange="toggleCustomWl(this.value)">
+                        {% for code, info in wavelengths.items() %}
+                            <option value="{{ code }}">{{ info[1] }}</option>
+                        {% endfor %}
+                        <option value="Custom">Custom wavelength (nm)</option>
+                    </select>
+                </div>
+
+                <div class="mb-3 d-none" id="custom-wl-group">
+                    <label for="custom_wavelength" class="form-label fw-semibold">Custom Wavelength (nm)</label>
+                    <input type="number" step="any" min="0.0001" id="custom_wavelength" name="custom_wavelength"
+                           class="form-control" placeholder="e.g. 0.154056">
+                </div>
+
+                <div class="mb-4">
+                    <label for="fileInput" class="form-label fw-semibold">Instrumental Standard File (.csv / .txt)</label>
+                    <input type="file" id="fileInput" name="file" class="form-control" accept=".csv,.txt,.dat" required>
+                    <div class="form-text">
+                        Required columns: <code>2-theta</code> and <code>FWHM</code> (degrees).
+                    </div>
+                </div>
+
+                <div class="d-grid">
+                    <button type="submit" class="btn btn-primary btn-lg">
+                        <i class="fas fa-chart-line me-2"></i>Fit Instrumental File
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        {% if inst_state %}
+        <div class="ssm-card border-success">
+            <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+                <div>
+                    <h3 class="h5 fw-bold text-success mb-1">
+                        <i class="fas fa-check-circle me-1"></i>Active Instrumental Calibration
+                    </h3>
+                    <div class="small text-muted">
+                        File: <strong>{{ inst_state.filename or 'Uploaded SRM' }}</strong> |
+                        Model: <strong>{{ inst_state.fit_type|upper }}</strong> |
+                        Range: {{ '%.2f'|format(inst_state.two_theta_min) }}° – {{ '%.2f'|format(inst_state.two_theta_max) }}°
+                        ({{ inst_state.n_peaks }} peaks)
+                    </div>
+                </div>
+                <form action="{{ url_for('clear_instrumental') }}" method="post">
+                    <button type="submit" class="btn btn-sm btn-outline-danger">
+                        <i class="fas fa-trash-can me-1"></i>Clear
+                    </button>
+                </form>
+            </div>
+            <div class="row g-2 small">
+                <div class="col-6 col-sm-4"><strong>R²:</strong> {{ '%.6f'|format(inst_state.r_squared) }}</div>
+                <div class="col-6 col-sm-4"><strong>RMSE:</strong> {{ '%.5f'|format(inst_state.rmse) }}°</div>
+                <div class="col-6 col-sm-4"><strong>U:</strong> {{ '%.4e'|format(inst_state.params.U) }}</div>
+                <div class="col-6 col-sm-4"><strong>V:</strong> {{ '%.4e'|format(inst_state.params.V) }}</div>
+                <div class="col-6 col-sm-4"><strong>W:</strong> {{ '%.4e'|format(inst_state.params.W) }}</div>
+                <div class="col-6 col-sm-4"><strong>X / Y:</strong> {{ '%.3e'|format(inst_state.params.X) }} / {{ '%.3e'|format(inst_state.params.Y) }}</div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function toggleCustomWl(val) {
+    const grp = document.getElementById('custom-wl-group');
+    const inp = document.getElementById('custom_wavelength');
+    if (val === 'Custom') {
+        grp.classList.remove('d-none');
+        inp.required = true;
+    } else {
+        grp.classList.add('d-none');
+        inp.required = false;
+    }
+}
+</script>
+{% endblock %}

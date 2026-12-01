@@ -1,0 +1,335 @@
+{% extends 'base.html' %}
+
+{% block title %}Help &amp; Documentation — SSM{% endblock %}
+
+{% block body %}
+<div class="row justify-content-center">
+    <div class="col-lg-10">
+        <div class="ssm-card mb-4">
+            <h1 class="ssm-section-title"><i class="fas fa-book-open"></i>Help, Theory &amp; Tutorials</h1>
+            <p class="mb-0" style="text-align: justify;">
+                Welcome to the <strong>Size Strain Model (SSM)</strong> documentation. To determine average crystallite size
+                \(\langle D \rangle\) and microstrain \(\langle \varepsilon \rangle\) from powder X-ray diffraction (XRD),
+                prepare a CSV or TXT reflection list containing the angular positions (<code>2-theta</code>, in degrees) and
+                full width at half maximum (<code>FWHM</code>, in degrees) of each diffraction peak. For anisotropic models
+                (<strong>WHP-UDSM</strong>, <strong>WHP-UDEDM</strong>, and <strong>SSP-UDSM</strong>), include the Miller indices
+                (<code>h</code>, <code>k</code>, <code>l</code>) and provide either the elastic compliance (\(s_{ij}\)) or
+                stiffness (\(c_{ij}\)) constants of the material.
+            </p>
+        </div>
+
+        <!-- Section 1: Isotropic Models Theory -->
+        <div class="ssm-card mb-4">
+            <h2 class="ssm-section-title"><i class="fas fa-globe"></i>Isotropic Models (Theoretical Foundation)</h2>
+            <div class="accordion" id="isoAccordion">
+                <!-- WHP-UDM -->
+                <div class="accordion-item">
+                    <h3 class="accordion-header">
+                        <button class="accordion-button collapsed help-accordion-btn" type="button"
+                                data-bs-toggle="collapse" data-bs-target="#collapseWHP">
+                            Williamson–Hall Uniform Deformation Model (WHP-UDM — Lorentzian Shape)
+                        </button>
+                    </h3>
+                    <div id="collapseWHP" class="accordion-collapse collapse" data-bs-parent="#isoAccordion">
+                        <div class="accordion-body help-content">
+                            <p>
+                                The Williamson–Hall model separates crystallite size and lattice microstrain contributions to diffraction peak
+                                broadening using the Scherrer and Stokes–Wilson equations:
+                            </p>
+                            \[
+                                \langle D \rangle = \frac{K \lambda}{\beta_D \cos\theta_{hkl}}
+                                \qquad \text{and} \qquad
+                                \langle \varepsilon \rangle = \frac{\beta_\varepsilon}{4 \tan\theta_{hkl}}.
+                            \]
+                            <p>
+                                Assuming both size (\(\beta_D\)) and microstrain (\(\beta_\varepsilon\)) profiles are Lorentzian,
+                                the total corrected breadth is their linear sum \(\beta_{hkl} = \beta_D + \beta_\varepsilon\), leading to:
+                            </p>
+                            \[
+                                \frac{\beta_{hkl} \cos\theta_{hkl}}{\lambda} = \frac{K}{\langle D \rangle} + \langle \varepsilon \rangle \frac{4 \sin\theta_{hkl}}{\lambda}.
+                            \]
+                            <p>
+                                Plotting \(y = \beta_{hkl}\cos\theta_{hkl}/\lambda\) against \(x = 4\sin\theta_{hkl}/\lambda\),
+                                the <strong>slope</strong> gives the microstrain \(\langle \varepsilon \rangle\) and the
+                                <strong>intercept</strong> gives \(K / \langle D \rangle\).
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SSP-UDM -->
+                <div class="accordion-item">
+                    <h3 class="accordion-header">
+                        <button class="accordion-button collapsed help-accordion-btn" type="button"
+                                data-bs-toggle="collapse" data-bs-target="#collapseSSP">
+                            Size–Strain Plot Uniform Deformation Model (SSP-UDM — Gaussian Shape)
+                        </button>
+                    </h3>
+                    <div id="collapseSSP" class="accordion-collapse collapse" data-bs-parent="#isoAccordion">
+                        <div class="accordion-body help-content">
+                            <p>
+                                The Size–Strain Plot (SSP) assumes that size and microstrain profiles follow Gaussian distributions,
+                                so their convolution obeys \(\beta_{hkl}^2 = \beta_D^2 + \beta_\varepsilon^2\).
+                                Using the Gaussian RMS microstrain relation \(\langle \varepsilon \rangle_{\mathrm{rms}} = \varepsilon \sqrt{2/\pi}\)
+                                and Bragg's law \(d_{hkl} = \lambda / (2\sin\theta_{hkl})\):
+                            </p>
+                            \[
+                                \left(\frac{d_{hkl} \beta_{hkl} \cos\theta_{hkl}}{\lambda}\right)^2
+                                = \left(\frac{K}{\langle D \rangle}\right)^2 d_{hkl}^2 + 2\pi \langle \varepsilon \rangle_{\mathrm{rms}}^2.
+                            \]
+                            <p>
+                                Plotting \(y = (d_{hkl}\beta_{hkl}\cos\theta_{hkl}/\lambda)^2\) versus \(x = d_{hkl}^2\),
+                                the <strong>slope</strong> equals \((K / \langle D \rangle)^2\) and the <strong>intercept</strong> equals
+                                \(2\pi \langle \varepsilon \rangle_{\mathrm{rms}}^2\).
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- HWP-UDM -->
+                <div class="accordion-item">
+                    <h3 class="accordion-header">
+                        <button class="accordion-button collapsed help-accordion-btn" type="button"
+                                data-bs-toggle="collapse" data-bs-target="#collapseHWP">
+                            Halder–Wagner Uniform Deformation Model (HWP-UDM — Voigt Shape)
+                        </button>
+                    </h3>
+                    <div id="collapseHWP" class="accordion-collapse collapse" data-bs-parent="#isoAccordion">
+                        <div class="accordion-body help-content">
+                            <p>
+                                Halder and Wagner proposed a symmetric Voigt approximation combining a Lorentzian size contribution
+                                (\(\beta_D\)) with a Gaussian strain contribution (\(\beta_\varepsilon\)):
+                                \(\beta_{hkl}^2 = \beta_D \beta_{hkl} + \beta_\varepsilon^2\).
+                                Defining \(d^* = 1/d_{hkl} = 2\sin\theta_{hkl}/\lambda\) and \(\beta^*_{hkl} = \beta_{hkl}\cos\theta_{hkl}/\lambda\):
+                            </p>
+                            \[
+                                \left(\frac{\beta^*_{hkl}}{d^*}\right)^2
+                                = \frac{K}{\langle D \rangle} \left(\frac{\beta^*_{hkl}}{ {d^*}^2 }\right) + 4 \langle \varepsilon \rangle^2.
+                            \]
+                            <p>
+                                Plotting \(y = (\beta^*_{hkl}/d^*)^2\) versus \(x = \beta^*_{hkl}/{d^*}^2\),
+                                the <strong>slope</strong> gives \(K / \langle D \rangle\) and the <strong>intercept</strong> gives
+                                \(4\langle \varepsilon \rangle^2\) (so \(\langle \varepsilon \rangle = \sqrt{\text{intercept}}/2\)).
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 2: Anisotropic Models Theory -->
+        <div class="ssm-card mb-4">
+            <h2 class="ssm-section-title"><i class="fas fa-cubes"></i>Anisotropic Models (Theoretical Foundation)</h2>
+            <div class="accordion" id="anisoAccordion">
+                <!-- Elasticity -->
+                <div class="accordion-item">
+                    <h3 class="accordion-header">
+                        <button class="accordion-button collapsed help-accordion-btn" type="button"
+                                data-bs-toggle="collapse" data-bs-target="#collapseElastic">
+                            Elastic Compliance (\(S\)), Stiffness (\(C = S^{-1}\)) &amp; Directional Young's Modulus \(E_{hkl}\)
+                        </button>
+                    </h3>
+                    <div id="collapseElastic" class="accordion-collapse collapse" data-bs-parent="#anisoAccordion">
+                        <div class="accordion-body help-content">
+                            <p>
+                                In anisotropic crystals, the directional Young's modulus \(E_{hkl}\) depends on the crystallographic
+                                plane normal \(\mathbf{n} = (\alpha_1, \alpha_2, \alpha_3)\) via the symmetric \(6\times 6\) Voigt
+                                compliance matrix \(S = C^{-1}\). SSM accepts either compliance constants \(s_{ij}\) directly or
+                                stiffness constants \(c_{ij}\) (automatically verifying Born elastic stability and inverting \(S = C^{-1}\)).
+                            </p>
+                            <p>
+                                For any crystal system (from cubic to triclinic), defining the Voigt directional vector
+                                \(\mathbf{v} = [\alpha_1^2,\ \alpha_2^2,\ \alpha_3^2,\ \alpha_2\alpha_3,\ \alpha_3\alpha_1,\ \alpha_1\alpha_2]^T\):
+                            </p>
+                            \[
+                                \frac{1}{E_{hkl}} = \mathbf{v}^T S \mathbf{v}
+                                = \alpha_1^4 s_{11} + \alpha_2^4 s_{22} + \alpha_3^4 s_{33}
+                                + \alpha_2^2\alpha_3^2(2s_{23}+s_{44}) + \alpha_3^2\alpha_1^2(2s_{13}+s_{55}) + \alpha_1^2\alpha_2^2(2s_{12}+s_{66})
+                                + \text{shear-coupling terms}.
+                            \]
+                            <p>
+                                For cubic crystals this reduces to
+                                \(1/E_{hkl} = s_{11} - 2\left(s_{11} - s_{12} - \tfrac{1}{2}s_{44}\right)(\alpha_1^2\alpha_2^2 + \alpha_2^2\alpha_3^2 + \alpha_3^2\alpha_1^2)\),
+                                with \(\alpha_1 = h/\sqrt{h^2+k^2+l^2}\), \(\alpha_2 = k/\sqrt{h^2+k^2+l^2}\), \(\alpha_3 = l/\sqrt{h^2+k^2+l^2}\).
+                                For non-cubic systems, SSM computes the exact Cartesian reciprocal-lattice direction cosines from your unit cell parameters \((a, b, c, \alpha, \beta, \gamma)\).
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- WHP-UDSM -->
+                <div class="accordion-item">
+                    <h3 class="accordion-header">
+                        <button class="accordion-button collapsed help-accordion-btn" type="button"
+                                data-bs-toggle="collapse" data-bs-target="#collapseUDSM">
+                            Uniform Deformation Stress Model (WHP-UDSM)
+                        </button>
+                    </h3>
+                    <div id="collapseUDSM" class="accordion-collapse collapse" data-bs-parent="#anisoAccordion">
+                        <div class="accordion-body help-content">
+                            <p>
+                                Assuming uniform lattice stress \(\sigma\) in all directions, Hooke's law yields directional microstrain
+                                \(\varepsilon_{hkl} = \sigma / E_{hkl}\), modifying the Williamson–Hall equation to:
+                            </p>
+                            \[
+                                \frac{\beta_{hkl} \cos\theta_{hkl}}{\lambda} = \frac{K}{\langle D \rangle} + \sigma \frac{4\sin\theta_{hkl}}{\lambda E_{hkl}}.
+                            \]
+                            <p>
+                                The <strong>slope</strong> provides the uniform stress \(\sigma\) and the <strong>intercept</strong> gives
+                                \(K / \langle D \rangle\). Individual directional microstrains \(\varepsilon_{hkl} = \sigma / E_{hkl}\) and
+                                their arithmetic mean \(\langle \varepsilon \rangle\) are computed automatically.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- WHP-UDEDM -->
+                <div class="accordion-item">
+                    <h3 class="accordion-header">
+                        <button class="accordion-button collapsed help-accordion-btn" type="button"
+                                data-bs-toggle="collapse" data-bs-target="#collapseUDEDM">
+                            Uniform Deformation Energy Density Model (WHP-UDEDM)
+                        </button>
+                    </h3>
+                    <div id="collapseUDEDM" class="accordion-collapse collapse" data-bs-parent="#anisoAccordion">
+                        <div class="accordion-body help-content">
+                            <p>
+                                Assuming uniform elastic strain energy density \(u = \frac{1}{2} E_{hkl} \varepsilon_{hkl}^2\),
+                                we substitute \(\varepsilon_{hkl} = \sqrt{2u / E_{hkl}}\) into the Williamson–Hall equation:
+                            </p>
+                            \[
+                                \frac{\beta_{hkl} \cos\theta_{hkl}}{\lambda} = \frac{K}{\langle D \rangle} + \sqrt{u} \frac{4\sqrt{2}\sin\theta_{hkl}}{\lambda \sqrt{E_{hkl}}}.
+                            \]
+                            <p>
+                                Plotting \(y = \beta_{hkl}\cos\theta_{hkl}/\lambda\) versus \(x = 4\sqrt{2}\sin\theta_{hkl}/(\lambda\sqrt{E_{hkl}})\),
+                                the <strong>intercept</strong> gives \(K/\langle D \rangle\) and the <strong>slope</strong> gives \(\sqrt{u}\)
+                                (hence \(u = \text{slope}^2\) and \(\varepsilon_{hkl} = \sqrt{2u / E_{hkl}}\)).
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SSP-UDSM -->
+                <div class="accordion-item">
+                    <h3 class="accordion-header">
+                        <button class="accordion-button collapsed help-accordion-btn" type="button"
+                                data-bs-toggle="collapse" data-bs-target="#collapseSSPUDSM">
+                            Anisotropic Size–Strain Plot under Uniform Stress (SSP-UDSM)
+                        </button>
+                    </h3>
+                    <div id="collapseSSPUDSM" class="accordion-collapse collapse" data-bs-parent="#anisoAccordion">
+                        <div class="accordion-body help-content">
+                            <p>
+                                Combining the Gaussian Size–Strain Plot (\(\beta_{hkl}^2 = \beta_D^2 + \beta_\varepsilon^2\)) with
+                                Hooke's law under uniform RMS stress \(\sigma_{\mathrm{rms}} = E_{hkl}\varepsilon_{\mathrm{rms}, hkl}\)
+                                and multiplying both sides by \(E_{hkl}^2\) yields an exact linear relation:
+                            </p>
+                            \[
+                                \left(E_{hkl} \frac{d_{hkl} \beta_{hkl} \cos\theta_{hkl}}{\lambda}\right)^2
+                                = \left(\frac{K}{\langle D \rangle}\right)^2 \left(E_{hkl} d_{hkl}\right)^2
+                                + 2\pi \sigma_{\mathrm{rms}}^2.
+                            \]
+                            <p>
+                                The <strong>slope</strong> yields \((K / \langle D \rangle)^2\) and the <strong>intercept</strong> yields
+                                \(2\pi \sigma_{\mathrm{rms}}^2\), from which \(\varepsilon_{\mathrm{rms}, hkl} = \sigma_{\mathrm{rms}} / E_{hkl}\).
+                                For an elastically isotropic material (\(E_{hkl} = \text{const}\)), SSP-UDSM reduces identically to SSP-UDM.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 3: Step-by-Step GSAS-II Tutorials -->
+        <div class="ssm-card mb-4">
+            <h2 class="ssm-section-title"><i class="fas fa-graduation-cap"></i>Worked Examples (CoFe<sub>2</sub>O<sub>4</sub> &amp; GSAS-II)</h2>
+            <div class="accordion" id="exAccordion">
+                <div class="accordion-item">
+                    <h3 class="accordion-header">
+                        <button class="accordion-button collapsed help-accordion-btn" type="button"
+                                data-bs-toggle="collapse" data-bs-target="#collapseExIso">
+                            Example 1: Exporting from GSAS-II &amp; Running Isotropic Analysis (WHP-UDM)
+                        </button>
+                    </h3>
+                    <div id="collapseExIso" class="accordion-collapse collapse" data-bs-parent="#exAccordion">
+                        <div class="accordion-body help-content">
+                            <p>
+                                Sample data correspond to CoFe<sub>2</sub>O<sub>4</sub> (cubic, space group \(Fd\bar{3}m\), \(a = 0.83919\text{ nm}\))
+                                measured with Cu Kα radiation (\(\lambda = 0.154056\text{ nm}\)) and calibrated with LaB<sub>6</sub> (SRM660).
+                            </p>
+                            <p>1. In GSAS-II, choose <strong>Export → Powder data as → CSV reflection list</strong>:</p>
+                            <p class="text-center"><img src="{{ url_for('static', filename='img4.png') }}" class="help-img" style="max-width: 580px;" alt="GSAS-II Export"></p>
+                            <p>2. Open the exported <code>.csv</code> file in a text editor and, if multiple phases are present, keep only the phase of interest:</p>
+                            <p class="text-center"><img src="{{ url_for('static', filename='img7.png') }}" class="help-img" style="max-width: 580px;" alt="Edited CSV file"></p>
+                            <p>3. In SSM, open <strong>Input File</strong>, select the radiation wavelength, upload <code>Instrumental_data.csv</code>, and click <strong>Fit Instrumental File</strong>.</p>
+                            <p>4. Open <strong>Isotropic Models</strong>, enter the shape factor (\(K = 0.9\)), select <code>WHP-UDM</code>, upload <code>Experimental_data.csv</code>, and click <strong>Fit Isotropic Model</strong>. Export the complete report via <strong>Export Data</strong>.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="accordion-item">
+                    <h3 class="accordion-header">
+                        <button class="accordion-button collapsed help-accordion-btn" type="button"
+                                data-bs-toggle="collapse" data-bs-target="#collapseExAniso">
+                            Example 2: Running Anisotropic Analysis (WHP-UDSM / WHP-UDEDM / SSP-UDSM)
+                        </button>
+                    </h3>
+                    <div id="collapseExAniso" class="accordion-collapse collapse" data-bs-parent="#exAccordion">
+                        <div class="accordion-body help-content">
+                            <p>
+                                For CoFe<sub>2</sub>O<sub>4</sub> (cubic), the elastic compliance constants are
+                                \(s_{11} = 6.8\text{ TPa}^{-1}\), \(s_{12} = -2.2\text{ TPa}^{-1}\), and \(s_{44} = 12.2\text{ TPa}^{-1}\).
+                            </p>
+                            <p>
+                                1. First calibrate the instrumental profile in <strong>Input File</strong> (optional but recommended).<br>
+                                2. Open <strong>Anisotropic Models</strong>, choose <code>Cubic</code>, click <strong>Load CoFe₂O₄ Example</strong>
+                                (or enter your own \(s_{ij}\) / \(c_{ij}\) values and unit cell parameters for non-cubic crystals).<br>
+                                3. Upload your experimental reflection list containing <code>2-theta, FWHM, h, k, l</code> and click <strong>Fit Anisotropic Model</strong>.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 4: Sample Downloads & References -->
+        <div class="row g-4">
+            <div class="col-md-5">
+                <div class="ssm-card h-100">
+                    <h2 class="ssm-section-title"><i class="fas fa-download"></i>Desktop Executable &amp; Tutorials</h2>
+                    <p class="small text-muted">
+                        Download the standalone Windows executable or access official GSAS-II benchmark tutorial datasets (e.g., LaB<sub>6</sub> SRM 660 &amp; Fluoroapatite FAP):
+                    </p>
+                    <div class="d-grid gap-2">
+                        <a href="https://github.com/ssm-lrx/SizeStrainModel/releases/latest/download/SizeStrainModel.exe"
+                           target="_blank" rel="noopener noreferrer" class="btn btn-success">
+                            <i class="fas fa-desktop me-2"></i>Download SizeStrainModel.exe (Windows)
+                        </a>
+                        <a href="https://advancedphotonsource.github.io/GSAS-II-tutorials/"
+                           target="_blank" rel="noopener noreferrer" class="btn btn-outline-primary">
+                            <i class="fas fa-external-link-alt me-2"></i>Official GSAS-II Tutorial Datasets
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-7">
+                <div class="ssm-card h-100">
+                    <h2 class="ssm-section-title"><i class="fas fa-bookmark"></i>Key References</h2>
+                    <ol class="small mb-0 ps-3">
+                        <li class="mb-1">Scherrer, P. (1918). <em>Nachr. Ges. Wiss. Göttingen</em>, 26, 98–100.</li>
+                        <li class="mb-1">Stokes, A. R., &amp; Wilson, A. J. C. (1944). <em>Proc. Phys. Soc.</em>, 56(3), 174.</li>
+                        <li class="mb-1">Williamson, G. K., &amp; Hall, W. H. (1953). <em>Acta Metallurgica</em>, 1, 22–31.</li>
+                        <li class="mb-1">Halder, N. C., &amp; Wagner, C. N. J. (1966). <em>Acta Crystallographica</em>, 20, 312–313.</li>
+                        <li class="mb-1">Thompson, P., Cox, D. E., &amp; Hastings, J. B. (1987). <em>J. Appl. Cryst.</em>, 20, 79–83.</li>
+                        <li class="mb-1">Langford, J. I., Louër, D., &amp; Scardi, P. (2000). <em>J. Appl. Cryst.</em>, 33, 964–974.</li>
+                        <li class="mb-1">Nye, J. F. (1985). <em>Physical Properties of Crystals</em>. Oxford University Press.</li>
+                        <li class="mb-1">Every, A. G., &amp; McCurdy, A. K. (1992). <em>Landolt-Börnstein: Second and Higher Order Elastic Constants</em>.</li>
+                        <li>Maia, A. O. G., Oliveira, F. G. S., Cordeiro, C. H. N., et al. (2021). <em>J. Sol-Gel Sci. Technol.</em>, 99, 527.</li>
+                    </ol>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

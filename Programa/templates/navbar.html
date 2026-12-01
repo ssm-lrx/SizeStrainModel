@@ -1,0 +1,61 @@
+<nav class="navbar navbar-expand-lg navbar-light ssm-navbar sticky-top">
+    <div class="container">
+        <a class="navbar-brand ssm-brand" href="{{ url_for('home') }}">
+            <i class="fas fa-atom text-info me-2"></i>Size Strain Model (SSM)
+        </a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#ssmNav"
+                aria-controls="ssmNav" aria-expanded="false" aria-label="Toggle navigation">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+
+        <div class="collapse navbar-collapse" id="ssmNav">
+            <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                <li class="nav-item">
+                    <a class="nav-link {% if request.endpoint == 'input_file' %}active fw-semibold{% endif %}"
+                       href="{{ url_for('input_file') }}">
+                        <i class="fas fa-wave-square me-1"></i>Input File
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if request.endpoint in ('iso_model', 'plot_isotropic') %}active fw-semibold{% endif %}"
+                       href="{{ url_for('iso_model') }}">
+                        <i class="fas fa-globe me-1"></i>Isotropic Models
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if request.endpoint in ('aniso_model', 'plot_anisotropic') %}active fw-semibold{% endif %}"
+                       href="{{ url_for('aniso_model') }}">
+                        <i class="fas fa-cubes me-1"></i>Anisotropic Models
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if request.endpoint == 'help_page' %}active fw-semibold{% endif %}"
+                       href="{{ url_for('help_page') }}">
+                        <i class="fas fa-circle-question me-1"></i>Help
+                    </a>
+                </li>
+            </ul>
+
+            <div class="d-flex align-items-center gap-2">
+                {% if inst_state %}
+                    <span class="badge text-bg-success px-3 py-2" title="Instrumental calibration loaded in your session">
+                        <i class="fas fa-check-circle me-1"></i>SRM Loaded
+                    </span>
+                {% else %}
+                    <a href="{{ url_for('input_file') }}" class="badge text-bg-secondary text-decoration-none px-3 py-2"
+                       title="Click to upload an instrumental standard (SRM) file">
+                        <i class="fas fa-circle-info me-1"></i>No SRM Loaded
+                    </a>
+                {% endif %}
+
+                <form action="{{ url_for('reset_session') }}" method="post" class="m-0"
+                      onsubmit="return confirm('Clear all loaded instrumental data, elastic constants, and previous results?');">
+                    <button type="submit" class="btn btn-outline-danger btn-sm"
+                            title="Clear all loaded data to start a new measurement">
+                        <i class="fas fa-rotate-left me-1"></i>Clear All Data
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</nav>

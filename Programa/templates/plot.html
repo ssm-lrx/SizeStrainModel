@@ -1,0 +1,171 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ result.model }} Results — SSM{% endblock %}
+
+{% block body %}
+<div class="row justify-content-center">
+    <div class="col-lg-11">
+        <div class="ssm-card mb-4">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <div>
+                    <h2 class="ssm-section-title mb-1">
+                        <i class="fas fa-chart-area"></i>{{ result.model }} Analysis Results
+                    </h2>
+                    <div class="small text-muted">
+                        Wavelength: <strong>{{ result.wavelength_label }}</strong> |
+                        K = <strong>{{ result.shape_factor }}</strong> |
+                        Deconvolution: <strong>{{ result.deconv_method }}</strong>
+                        {% if result.crystal_system %} | Symmetry: <strong>{{ result.crystal_system }}</strong>{% endif %}
+                    </div>
+                </div>
+                <a href="{{ url_for('aniso_model' if result.kind == 'anisotropic' else 'iso_model') }}"
+                   class="btn btn-outline-secondary btn-sm">
+                    <i class="fas fa-arrow-left me-1"></i>New Analysis
+                </a>
+            </div>
+
+            {% if result.warnings %}
+                <div class="alert alert-warning small">
+                    <div class="fw-semibold mb-1"><i class="fas fa-triangle-exclamation me-1"></i>Analysis Notices</div>
+                    <ul class="mb-0 ps-3">
+                        {% for w in result.warnings %}
+                            <li>{{ w }}</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            {% endif %}
+
+            <!-- KPI Metric Cards -->
+            <div class="row g-3 mb-4">
+                <div class="col-6 col-md-3">
+                    <div class="ssm-kpi">
+                        <div class="ssm-kpi-label">Avg. Crystallite Size ⟨D⟩</div>
+                        <div class="ssm-kpi-value">
+                            {% if result.size_nm is not none %}{{ '%.2f'|format(result.size_nm) }} nm{% else %}N/A{% endif %}
+                        </div>
+                        {% if result.size_stderr_nm is not none %}
+                            <div class="ssm-kpi-sub">± {{ '%.2f'|format(result.size_stderr_nm) }} nm</div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="col-6 col-md-3">
+                    <div class="ssm-kpi">
+                        <div class="ssm-kpi-label">{{ result.strain_name }}</div>
+                        <div class="ssm-kpi-value">
+                            {% if result.strain is not none %}{{ '%.3e'|format(result.strain) }}{% else %}N/A{% endif %}
+                        </div>
+                        {% if result.strain_stderr is not none %}
+                            <div class="ssm-kpi-sub">± {{ '%.2e'|format(result.strain_stderr) }}</div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                {% if result.extra_metric_name %}
+                <div class="col-6 col-md-3">
+                    <div class="ssm-kpi">
+                        <div class="ssm-kpi-label">{{ result.extra_metric_name }}</div>
+                        <div class="ssm-kpi-value">
+                            {% if result.extra_metric_val is not none %}
+                                {{ '%.2f'|format(result.extra_metric_val) }} {{ result.extra_metric_unit }}
+                            {% else %}
+                                N/A
+                            {% endif %}
+                        </div>
+                        <div class="ssm-kpi-sub">From linear fit</div>
+                    </div>
+                </div>
+                {% endif %}
+
+                <div class="col-6 col-md-3">
+                    <div class="ssm-kpi">
+                        <div class="ssm-kpi-label">Coefficient of Determination (R²)</div>
+                        <div class="ssm-kpi-value">{{ '%.4f'|format(result.r_squared) }}</div>
+                        <div class="ssm-kpi-sub">{{ result.n_peaks_used }} reflections fitted</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Interactive Plotly Chart -->
+            <div id="div-plotly" class="ssm-plot-box mb-4"></div>
+
+            <!-- Export Bar -->
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+                <button class="btn btn-outline-primary btn-sm" type="button" data-bs-toggle="collapse"
+                        data-bs-target="#reflectionTableWrap" aria-expanded="false">
+                    <i class="fas fa-table me-1"></i>Show / Hide Per-Reflection Table ({{ result.rows|length }} peaks)
+                </button>
+
+                <form action="{{ url_for('export_experimental_file') }}" method="post" class="d-flex align-items-center gap-2">
+                    <label for="format" class="form-label mb-0 fw-semibold small">Export format:</label>
+                    <select name="format" id="format" class="form-select form-select-sm" style="width: 110px;">
+                        <option value="csv">CSV</option>
+                        <option value="txt">TXT</option>
+                    </select>
+                    <button type="submit" class="btn btn-success btn-sm px-3">
+                        <i class="fas fa-download me-1"></i>Export Data
+                    </button>
+                </form>
+            </div>
+
+            <!-- Collapsible Detailed Reflection Table -->
+            <div class="collapse" id="reflectionTableWrap">
+                <div class="table-responsive">
+                    <table class="table table-sm table-striped table-hover align-middle small">
+                        <thead class="table-light">
+                            <tr>
+                                {% if result.kind == 'anisotropic' %}
+                                    <th>(h k l)</th>
+                                {% endif %}
+                                <th>2θ (°)</th>
+                                <th>d (nm)</th>
+                                <th>FWHM<sub>obs</sub> (°)</th>
+                                <th>FWHM<sub>inst</sub> (°)</th>
+                                <th>FWHM<sub>corr</sub> (°)</th>
+                                {% if result.kind == 'anisotropic' %}
+                                    <th>E<sub>hkl</sub> (GPa)</th>
+                                    <th>ε<sub>hkl</sub></th>
+                                {% endif %}
+                                <th>x</th>
+                                <th>y</th>
+                                <th>y<sub>fit</sub></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for r in result.rows %}
+                            <tr>
+                                {% if result.kind == 'anisotropic' %}
+                                    <td class="fw-semibold">({{ r.h }} {{ r.k }} {{ r.l }})</td>
+                                {% endif %}
+                                <td>{{ '%.3f'|format(r.two_theta) }}</td>
+                                <td>{{ '%.4f'|format(r.d_nm) }}</td>
+                                <td>{{ '%.4f'|format(r.fwhm_obs) }}</td>
+                                <td>{{ '%.4f'|format(r.fwhm_inst) }}</td>
+                                <td class="fw-semibold">{{ '%.4f'|format(r.fwhm_corr) }}</td>
+                                {% if result.kind == 'anisotropic' %}
+                                    <td>{{ '%.2f'|format(r.E_hkl_GPa) }}</td>
+                                    <td>{% if r.epsilon_hkl is not none %}{{ '%.3e'|format(r.epsilon_hkl) }}{% else %}N/A{% endif %}</td>
+                                {% endif %}
+                                <td>{{ '%.4e'|format(r.x) }}</td>
+                                <td>{{ '%.4e'|format(r.y) }}</td>
+                                <td>{{ '%.4e'|format(r.y_fit) }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script>
+    (function () {
+        const fig = {{ graphJSON | safe }};
+        Plotly.newPlot('div-plotly', fig.data, fig.layout, {responsive: true, displaylogo: false});
+    })();
+</script>
+{% endblock %}

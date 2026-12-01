@@ -1,0 +1,107 @@
+{% extends 'base.html' %}
+
+{% block title %}Isotropic Models — SSM{% endblock %}
+
+{% block body %}
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <div class="ssm-card">
+            <h2 class="ssm-section-title"><i class="fas fa-globe"></i>Isotropic Models (UDM)</h2>
+
+            {% if inst_state %}
+                <div class="alert alert-success py-2 small d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <span>
+                        <i class="fas fa-check-circle me-1"></i>
+                        Using instrumental calibration from <strong>{{ inst_state.filename or 'SRM' }}</strong>
+                        (R² = {{ '%.5f'|format(inst_state.r_squared) }}).
+                    </span>
+                    <a href="{{ url_for('input_file') }}" class="alert-link">Change</a>
+                </div>
+            {% else %}
+                <div class="alert alert-warning py-2 small">
+                    <i class="fas fa-triangle-exclamation me-1"></i>
+                    No instrumental standard (SRM) loaded. You can still fit using raw FWHM, or
+                    <a href="{{ url_for('input_file') }}" class="alert-link">upload an instrumental file first</a>.
+                </div>
+            {% endif %}
+
+            <form action="{{ url_for('plot_isotropic') }}" method="post" enctype="multipart/form-data">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label for="wave" class="form-label fw-semibold">X-ray Wavelength (\(\lambda\))</label>
+                        <select id="wave" name="wavelength" class="form-select" onchange="toggleCustomWl(this.value)">
+                            {% for code, info in wavelengths.items() %}
+                                <option value="{{ code }}">{{ info[1] }}</option>
+                            {% endfor %}
+                            <option value="Custom">Custom wavelength (nm)</option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="formfactor" class="form-label fw-semibold">Shape Factor (\(K\))</label>
+                        <input id="formfactor" name="formfactor" type="number" step="any" min="0.01"
+                               value="0.9" class="form-control" required>
+                        <div class="form-text">Typical value: 0.9 for spherical crystallites.</div>
+                    </div>
+
+                    <div class="col-12 d-none" id="custom-wl-group">
+                        <label for="custom_wavelength" class="form-label fw-semibold">Custom Wavelength (nm)</label>
+                        <input type="number" step="any" min="0.0001" id="custom_wavelength" name="custom_wavelength"
+                               class="form-control" placeholder="e.g. 0.154056">
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="modelo" class="form-label fw-semibold">Select Isotropic Model</label>
+                        <select id="modelo" name="selecao_modelo" class="form-select">
+                            <option value="WHP">WHP-UDM — Williamson–Hall (Lorentzian)</option>
+                            <option value="SSP">SSP-UDM — Size–Strain Plot (Gaussian)</option>
+                            <option value="HWP">HWP-UDM — Halder–Wagner (Voigt)</option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="deconv_mode" class="form-label fw-semibold">Instrumental Subtraction</label>
+                        <select id="deconv_mode" name="deconv_mode" class="form-select">
+                            <option value="auto">Automatic (matches model profile)</option>
+                            <option value="linear">Linear: β_obs − β_inst (Lorentzian)</option>
+                            <option value="quadratic">Quadratic: √(β_obs² − β_inst²) (Gaussian)</option>
+                            <option value="parabolic">Parabolic: β_obs − β_inst²/β_obs (Voigt)</option>
+                            <option value="none">None (use raw FWHM)</option>
+                        </select>
+                    </div>
+
+                    <div class="col-12">
+                        <label for="expFile" class="form-label fw-semibold">Experimental Diffraction File (.csv / .txt)</label>
+                        <input type="file" id="expFile" name="file" class="form-control" accept=".csv,.txt,.dat" required>
+                        <div class="form-text">
+                            Required columns: <code>2-theta</code> and <code>FWHM</code> (in degrees).
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-grid mt-4">
+                    <button type="submit" class="btn btn-primary btn-lg">
+                        <i class="fas fa-play me-2"></i>Fit Isotropic Model
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function toggleCustomWl(val) {
+    const grp = document.getElementById('custom-wl-group');
+    const inp = document.getElementById('custom_wavelength');
+    if (val === 'Custom') {
+        grp.classList.remove('d-none');
+        inp.required = true;
+    } else {
+        grp.classList.add('d-none');
+        inp.required = false;
+    }
+}
+</script>
+{% endblock %}
