@@ -16,6 +16,8 @@ from __future__ import annotations
 import csv
 import io
 import math
+import re
+import unicodedata
 from typing import Any
 
 import numpy as np
@@ -68,28 +70,229 @@ def resolve_wavelength(code: str | None, custom_nm: float | str | None = None) -
     return WAVELENGTHS_NM[code]
 
 
-def _normalize_header(name: str) -> str:
-    cleaned = name.strip().strip('"').strip("'").lower()
-    return cleaned.replace(" ", "").replace("_", "").replace("-", "")
+_ALIASES_2THETA = (
+    "2theta", "twotheta", "2θ", "2th", "tth",
+    "pos2theta", "pos2th", "pos2θ", "position2theta", "position2th",
+    "position", "pos", "posicao", "angle", "angulo",
+    "2t", "theta2", "twoth", "braggangle", "bragg2theta",
+    "2thetaobs", "2thetacalc", "2thetadeg",
+)
+_ALIASES_FWHM = (
+    "fwhm", "fwhmleft", "fwhmright", "fwhmobs", "fwhmdeg",
+    "fwhm2th", "fwhm2theta", "fwhm2θ",
+    "beta", "betaobs", "betahkl", "width", "breadth",
+    "integralbreadth", "peakwidth", "fullwidth",
+    "largura", "largurameiaaltura", "bobs", "w", "b",
+)
+_ALIASES_H = ("h", "hindex", "millerh", "indh")
+_ALIASES_K = ("k", "kindex", "millerk", "indk")
+_ALIASES_L = ("l", "lindex", "millerl", "indl")
+_ALIASES_HKL = ("hkl", "miller", "millerindices", "plane", "plano", "reflection", "reflexao", "indices", "index")
+
+_NUM_RE = re.compile(r"^[+-]?(\d+([.,]\d*)?|[.,]\d+)([eE][+-]?\d+)?$")
+_UNIT_ROW_RE = re.compile(
+    r"^\(?\[?\s*(deg|degrees|°|º|2th|°2th\.?|rad|nm|a|å|angstrom|counts|a\.u\.|int)\s*\]?\)?$",
+    re.IGNORECASE,
+)
 
 
-def _detect_delimiter(sample_text: str) -> str:
-    first_lines = [ln for ln in sample_text.splitlines() if ln.strip()][:10]
-    joined = "\n".join(first_lines)
-    if not joined:
-        return ","
-    try:
-        dialect = csv.Sniffer().sniff(joined, delimiters=",;\t ")
-        return dialect.delimiter
-    except csv.Error:
-        for delim in (",", ";", "\t"):
-            if delim in first_lines[0]:
-                return delim
-        return ","
+def _strip_accents(text: str) -> str:
+    return "".join(ch for ch in unicodedata.normalize("NFD", text) if unicodedata.category(ch) != "Mn")
 
 
-def parse_diffraction_csv(raw_bytes: bytes | str, require_hkl: bool = False) -> dict[str, np.ndarray]:
-    """Parse an uploaded CSV/TXT reflection list (GSAS-II or generic format)."""
+def _normalize_header_variants(name: str) -> list[str]:
+    raw = _strip_accents(name.strip().strip('"').strip("'")).lower()
+    without_units = re.sub(r"\([^)]*\)|\[[^\]]*\]", "", raw)
+    full = re.sub(r"[\s_.\-/°º:()\[\]{}]+", "", raw)
+    base = re.sub(r"[\s_.\-/°º:()\[\]{}]+", "", without_units)
+    return [full, base] if (base and base != full) else [full]
+
+
+def _split_csv_line(line: str, delim: str) -> list[str]:
+    if delim == " ":
+        return line.strip().split()
+    return [c.strip() for c in next(csv.reader([line], delimiter=delim))]
+
+
+def _parse_number_token(tok: str | None) -> float | None:
+    s = (tok or "").strip().strip('"').strip("'")
+    if not s or not _NUM_RE.match(s):
+        return None
+    val = float(s.replace(",", "."))
+    return val if math.isfinite(val) else None
+
+
+def _parse_combined_hkl(raw: str | None) -> tuple[float, float, float] | None:
+    s = (raw or "").strip().strip('"').strip("'").strip("()[]{}").strip()
+    if not s:
+        return None
+    parts = [p for p in re.split(r"[\s,;]+", s) if p]
+    if len(parts) == 3:
+        vals = [_parse_number_token(p) for p in parts]
+        if all(v is not None for v in vals):
+            return (float(vals[0]), float(vals[1]), float(vals[2]))  # type: ignore[arg-type]
+    compact = re.findall(r"-?\d", s)
+    if len(compact) == 3 and "".join(compact) == re.sub(r"\s+", "", s):
+        return (float(compact[0]), float(compact[1]), float(compact[2]))
+    return None
+
+
+def _match_header_line(line: str, require_hkl: bool) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+    best_partial: dict[str, Any] | None = None
+    for delim in (",", ";", "\t", " "):
+        if delim != " " and delim not in line:
+            continue
+        cols = _split_csv_line(line, delim)
+        if len(cols) < 2:
+            continue
+        idx_map: dict[str, int] = {}
+        for idx, col in enumerate(cols):
+            for variant in _normalize_header_variants(col):
+                if variant and variant not in idx_map:
+                    idx_map[variant] = idx
+
+        def find_first(aliases: tuple[str, ...], exclude: set[int] | None = None) -> int:
+            excl = exclude or set()
+            for a in aliases:
+                if a in idx_map and idx_map[a] not in excl:
+                    return idx_map[a]
+            return -1
+
+        idx_2th = find_first(_ALIASES_2THETA)
+        if idx_2th < 0:
+            continue
+        idx_fwhm = find_first(_ALIASES_FWHM, {idx_2th})
+        if idx_fwhm < 0:
+            continue
+
+        used = {idx_2th, idx_fwhm}
+        idx_h = find_first(_ALIASES_H, used)
+        idx_k = find_first(_ALIASES_K, used)
+        idx_l = find_first(_ALIASES_L, used)
+        idx_hkl = find_first(_ALIASES_HKL, used)
+        has_sep = idx_h >= 0 and idx_k >= 0 and idx_l >= 0
+        has_comb = idx_hkl >= 0
+
+        candidate = {
+            "delim": delim,
+            "raw_headers": cols,
+            "idx_2th": idx_2th,
+            "idx_fwhm": idx_fwhm,
+            "idx_h": idx_h if has_sep else -1,
+            "idx_k": idx_k if has_sep else -1,
+            "idx_l": idx_l if has_sep else -1,
+            "idx_hkl": idx_hkl if (not has_sep and has_comb) else -1,
+            "has_hkl": has_sep or has_comb,
+        }
+        if not require_hkl or candidate["has_hkl"]:
+            return candidate, None
+        if best_partial is None:
+            best_partial = candidate
+    return None, best_partial
+
+
+def _is_units_or_separator_row(cols: list[str], idx_2th: int, idx_fwhm: int) -> bool:
+    a = (cols[idx_2th] if idx_2th < len(cols) else "").strip()
+    b = (cols[idx_fwhm] if idx_fwhm < len(cols) else "").strip()
+    if not a and not b:
+        return True
+    if re.match(r"^[-=_\s]+$", a) or re.match(r"^[-=_\s]+$", b):
+        return True
+    return bool(_UNIT_ROW_RE.match(a) or _UNIT_ROW_RE.match(b))
+
+
+def _is_section_boundary_line(line: str) -> bool:
+    low = line.strip().strip('"').strip("'").lower()
+    return bool(re.match(r"^(phase|histogram|project)\s*[,;\t:]", low))
+
+
+def _detect_powder_pattern_profile(lines: list[str]) -> str | None:
+    """Detect if the file is a full powder diffraction profile (e.g. GSAS-II powder CSV) instead of a peak list."""
+    has_gsas_instparm = False
+    has_gsas_samparm = False
+    has_gsas_histogram = False
+    generic_profile_detected = False
+
+    for ln in lines[: min(len(lines), 120)]:
+        low = ln.strip().strip('"').strip("'").lower()
+        if low.startswith("instparm:"):
+            has_gsas_instparm = True
+        elif low.startswith("samparm:"):
+            has_gsas_samparm = True
+        elif re.match(r"^histogram\s*[,;\t:]", low):
+            has_gsas_histogram = True
+
+        for delim in (",", ";", "\t", " "):
+            if delim != " " and delim not in ln:
+                continue
+            cols = _split_csv_line(ln, delim)
+            if len(cols) < 2:
+                continue
+            norm = {re.sub(r"[^a-z0-9]", "", c.lower()) for c in cols}
+            if ("yobs" in norm and bool(norm & {"ycalc", "ybkg", "ydiff", "weight", "x"})) or (
+                "iobs" in norm and bool(norm & {"icalc", "ibkg", "idiff"})
+            ):
+                return "gsas_powder_profile"
+            if bool(norm & {"intensity", "counts", "yobs", "iobs"}) and bool(
+                norm & {"x", "2theta", "twotheta", "2th", "angle", "q"}
+            ):
+                generic_profile_detected = True
+
+    if (has_gsas_instparm and has_gsas_samparm) or (has_gsas_histogram and has_gsas_instparm):
+        return "gsas_powder_profile"
+    if generic_profile_detected:
+        return "generic_intensity_profile"
+    return None
+
+
+def _detect_headerless_layout(lines: list[str], require_hkl: bool) -> dict[str, Any] | None:
+    min_cols = 5 if require_hkl else 2
+    for delim in (",", ";", "\t", " "):
+        if delim != " " and delim not in lines[0]:
+            continue
+        sample = [_split_csv_line(ln, delim) for ln in lines[: min(len(lines), 5)]]
+        ncols = len(sample[0])
+        if ncols < min_cols:
+            continue
+        num_rows = [[_parse_number_token(tok) for tok in row] for row in sample]
+        if not all(len(r) >= min_cols and all(v is not None for v in r[:min_cols]) for r in num_rows):
+            continue
+
+        def is_int(c: int) -> bool:
+            return all(r[c] is not None and abs(r[c] - round(r[c])) < 1e-6 for r in num_rows)
+
+        def is_angle(c: int) -> bool:
+            return all(r[c] is not None and 0.0 < r[c] < 180.0 for r in num_rows)
+
+        def is_pos(c: int) -> bool:
+            return all(r[c] is not None and r[c] > 0.0 for r in num_rows)
+
+        def non_zero_hkl(c0: int, c1: int, c2: int) -> bool:
+            return all(not (r[c0] == 0 and r[c1] == 0 and r[c2] == 0) for r in num_rows)
+
+        if ncols >= 5 and is_int(0) and is_int(1) and is_int(2) and non_zero_hkl(0, 1, 2) and is_angle(3) and is_pos(4):
+            return {
+                "delim": delim, "idx_2th": 3, "idx_fwhm": 4,
+                "idx_h": 0, "idx_k": 1, "idx_l": 2, "idx_hkl": -1,
+                "note": "Headerless file detected as (h, k, l, 2-theta, FWHM).",
+            }
+        if ncols >= 5 and is_angle(0) and is_pos(1) and is_int(2) and is_int(3) and is_int(4) and non_zero_hkl(2, 3, 4):
+            return {
+                "delim": delim, "idx_2th": 0, "idx_fwhm": 1,
+                "idx_h": 2, "idx_k": 3, "idx_l": 4, "idx_hkl": -1,
+                "note": "Headerless file detected as (2-theta, FWHM, h, k, l).",
+            }
+        if not require_hkl and is_angle(0) and is_pos(1):
+            return {
+                "delim": delim, "idx_2th": 0, "idx_fwhm": 1,
+                "idx_h": -1, "idx_k": -1, "idx_l": -1, "idx_hkl": -1,
+                "note": "Headerless file detected as (2-theta, FWHM).",
+            }
+    return None
+
+
+def parse_diffraction_csv(raw_bytes: bytes | str, require_hkl: bool = False) -> dict[str, Any]:
+    """Parse an uploaded CSV/TXT reflection list (raw GSAS-II, HighScore, Origin, or generic)."""
     if isinstance(raw_bytes, bytes):
         try:
             text = raw_bytes.decode("utf-8-sig")
@@ -98,36 +301,73 @@ def parse_diffraction_csv(raw_bytes: bytes | str, require_hkl: bool = False) -> 
     else:
         text = raw_bytes.lstrip("\ufeff")
 
-    lines = [ln for ln in text.splitlines() if ln.strip()]
+    lines: list[str] = []
+    orig_line_nums: list[int] = []
+    for i, ln in enumerate(text.splitlines(), start=1):
+        t = ln.strip()
+        if not t or t.startswith("#") or t.startswith("//"):
+            continue
+        lines.append(t)
+        orig_line_nums.append(i)
+
     if len(lines) < 2:
         raise SSMValidationError("The uploaded file is empty or does not contain enough rows.")
 
-    delimiter = _detect_delimiter("\n".join(lines[:10]))
-    reader = csv.DictReader(io.StringIO("\n".join(lines)), delimiter=delimiter)
-    if not reader.fieldnames:
-        raise SSMValidationError("Could not detect column headers in the uploaded file.")
+    header_row_idx = -1
+    layout: dict[str, Any] | None = None
+    partial_header: dict[str, Any] | None = None
+    phase_name = ""
+    warnings: list[str] = []
 
-    header_map: dict[str, str] = {}
-    for col in reader.fieldnames:
-        if col is not None:
-            header_map[_normalize_header(col)] = col
+    for i in range(min(len(lines), 100)):
+        m_phase = re.match(r'^["\']?phase["\']?\s*[,;\t:]\s*(.+)$', lines[i], re.IGNORECASE)
+        if m_phase and header_row_idx < 0:
+            phase_name = m_phase.group(1).strip().strip('"').strip("'")
+        matched, partial = _match_header_line(lines[i], require_hkl)
+        if matched is not None:
+            header_row_idx = i
+            layout = matched
+            break
+        if partial is not None and partial_header is None:
+            partial_header = partial
 
-    def find_col(aliases: tuple[str, ...], display_name: str) -> str:
-        for alias in aliases:
-            if alias in header_map:
-                return header_map[alias]
-        raise SSMValidationError(
-            f"Missing required column '{display_name}'. Found columns: {', '.join(c.strip() for c in reader.fieldnames if c)}"
-        )
+    data_start_idx = header_row_idx + 1
 
-    col_2th = find_col(("2theta", "twotheta", "2θ", "tth", "pos2theta"), "2-theta")
-    col_fwhm = find_col(("fwhm", "beta", "width"), "FWHM")
-
-    col_h = col_k = col_l = None
-    if require_hkl:
-        col_h = find_col(("h",), "h")
-        col_k = find_col(("k",), "k")
-        col_l = find_col(("l",), "l")
+    if layout is None:
+        if partial_header is not None and require_hkl:
+            found = ", ".join(partial_header["raw_headers"])
+            raise SSMValidationError(
+                f"Missing required Miller index columns ('h', 'k', 'l' or combined 'hkl'). Found columns: {found}"
+            )
+        profile_kind = _detect_powder_pattern_profile(lines)
+        if profile_kind == "gsas_powder_profile":
+            raise SSMValidationError(
+                "This file is a full powder diffraction pattern (e.g., columns: x, y_obs, y_calc, y_bkg), "
+                "not a peak/reflection list. In GSAS-II, please export via: "
+                "Export → Powder data as → reflection list CSV file "
+                "(which contains '2-theta', 'FWHM', and optional 'h', 'k', 'l')."
+            )
+        if profile_kind == "generic_intensity_profile":
+            raise SSMValidationError(
+                "This file appears to be a raw XRD intensity profile (2-theta vs. intensity/counts), "
+                "not a fitted peak/reflection list. SSM requires a reflection list containing "
+                "'2-theta' and 'FWHM' columns (plus 'h', 'k', 'l' for anisotropic models)."
+            )
+        headerless = _detect_headerless_layout(lines, require_hkl)
+        if headerless is not None:
+            layout = headerless
+            data_start_idx = 0
+            warnings.append(headerless["note"])
+        else:
+            guess_delim = ";" if ";" in lines[0] else ("\t" if "\t" in lines[0] else ",")
+            first_cols = _split_csv_line(lines[0], guess_delim)
+            if require_hkl:
+                raise SSMValidationError(
+                    f"Missing required columns ('2-theta', 'FWHM', and 'h, k, l' or 'hkl'). First line columns: {', '.join(first_cols)}"
+                )
+            raise SSMValidationError(
+                f"Missing required columns ('2-theta' and 'FWHM'). First line columns: {', '.join(first_cols)}"
+            )
 
     two_theta: list[float] = []
     fwhm: list[float] = []
@@ -135,33 +375,55 @@ def parse_diffraction_csv(raw_bytes: bytes | str, require_hkl: bool = False) -> 
     k_vals: list[float] = []
     l_vals: list[float] = []
 
-    for row_idx, row in enumerate(reader, start=2):
-        raw_2th = (row.get(col_2th) or "").strip()
-        raw_fw = (row.get(col_fwhm) or "").strip()
+    for r in range(data_start_idx, len(lines)):
+        line = lines[r]
+        line_num = orig_line_nums[r]
+
+        if len(two_theta) >= 2 and (_is_section_boundary_line(line) or _match_header_line(line, False)[0] is not None):
+            warnings.append(
+                f"Multiple phase/section blocks detected in file; loaded the first phase ('{phase_name}')."
+                if phase_name
+                else "Multiple phase/section blocks detected in file; loaded the first phase block."
+            )
+            break
+
+        cols = _split_csv_line(line, layout["delim"])
+        raw_2th = cols[layout["idx_2th"]].strip() if layout["idx_2th"] < len(cols) else ""
+        raw_fw = cols[layout["idx_fwhm"]].strip() if layout["idx_fwhm"] < len(cols) else ""
         if not raw_2th and not raw_fw:
             continue
-        try:
-            val_2th = float(raw_2th.replace(",", "."))
-            val_fw = float(raw_fw.replace(",", "."))
-        except ValueError as exc:
+
+        if len(two_theta) == 0 and _is_units_or_separator_row(cols, layout["idx_2th"], layout["idx_fwhm"]):
+            continue
+
+        val_2th = _parse_number_token(raw_2th)
+        val_fw = _parse_number_token(raw_fw)
+        if val_2th is None or val_fw is None:
             raise SSMValidationError(
-                f"Invalid numeric value at row {row_idx} (2-theta='{raw_2th}', FWHM='{raw_fw}')."
-            ) from exc
+                f"Invalid numeric value at row {line_num} (2-theta='{raw_2th}', FWHM='{raw_fw}')."
+            )
 
         if not (0.0 < val_2th < 180.0):
-            raise SSMValidationError(f"Row {row_idx}: 2-theta ({val_2th}°) must be strictly between 0° and 180°.")
+            raise SSMValidationError(f"Row {line_num}: 2-theta ({val_2th}°) must be strictly between 0° and 180°.")
         if not (math.isfinite(val_fw) and val_fw > 0.0):
-            raise SSMValidationError(f"Row {row_idx}: FWHM ({val_fw}°) must be strictly positive.")
+            raise SSMValidationError(f"Row {line_num}: FWHM ({val_fw}°) must be strictly positive.")
 
-        if require_hkl and col_h and col_k and col_l:
-            try:
-                vh = float((row.get(col_h) or "").strip().replace(",", "."))
-                vk = float((row.get(col_k) or "").strip().replace(",", "."))
-                vl = float((row.get(col_l) or "").strip().replace(",", "."))
-            except ValueError as exc:
-                raise SSMValidationError(f"Invalid Miller indices (h, k, l) at row {row_idx}.") from exc
+        if require_hkl:
+            if layout["idx_hkl"] >= 0:
+                raw_hkl = cols[layout["idx_hkl"]] if layout["idx_hkl"] < len(cols) else ""
+                parsed_hkl = _parse_combined_hkl(raw_hkl)
+                if parsed_hkl is None:
+                    raise SSMValidationError(f"Invalid combined Miller indices (hkl='{raw_hkl}') at row {line_num}.")
+                vh, vk, vl = parsed_hkl
+            else:
+                vh_opt = _parse_number_token(cols[layout["idx_h"]] if layout["idx_h"] < len(cols) else "")
+                vk_opt = _parse_number_token(cols[layout["idx_k"]] if layout["idx_k"] < len(cols) else "")
+                vl_opt = _parse_number_token(cols[layout["idx_l"]] if layout["idx_l"] < len(cols) else "")
+                if vh_opt is None or vk_opt is None or vl_opt is None:
+                    raise SSMValidationError(f"Invalid Miller indices (h, k, l) at row {line_num}.")
+                vh, vk, vl = vh_opt, vk_opt, vl_opt
             if vh == 0 and vk == 0 and vl == 0:
-                raise SSMValidationError(f"Row {row_idx}: Miller indices (h, k, l) cannot all be zero.")
+                raise SSMValidationError(f"Row {line_num}: Miller indices (h, k, l) cannot all be zero.")
             h_vals.append(vh)
             k_vals.append(vk)
             l_vals.append(vl)
@@ -172,9 +434,11 @@ def parse_diffraction_csv(raw_bytes: bytes | str, require_hkl: bool = False) -> 
     if len(two_theta) < 2:
         raise SSMValidationError("At least 2 valid diffraction peaks are required for fitting.")
 
-    result: dict[str, np.ndarray] = {
+    result: dict[str, Any] = {
         "two_theta": np.asarray(two_theta, dtype=float),
         "fwhm": np.asarray(fwhm, dtype=float),
+        "warnings": warnings,
+        "phase_name": phase_name,
     }
     if require_hkl:
         result["h"] = np.asarray(h_vals, dtype=float)
@@ -245,7 +509,7 @@ def fit_instrumental_file(
             theta_rad,
             fw,
             p0=[0.01, -0.01, max(w0, 1e-5)],
-            bounds=([-10.0, -10.0, 0.0], [100.0, 100.0, 100.0]),
+            bounds=([0.0, -10.0, 0.0], [100.0, 100.0, 100.0]),
             maxfev=20000,
         )
         pred_c = _caglioti_fwhm(theta_rad, *popt_c)
@@ -267,7 +531,7 @@ def fit_instrumental_file(
                 theta_rad,
                 fw,
                 p0=[0.005, -0.005, max(w0 * 0.5, 1e-5), 0.01, max(float(np.min(fw)) * 0.3, 1e-4)],
-                bounds=([-10.0, -10.0, 0.0, 0.0, 0.0], [100.0, 100.0, 100.0, 50.0, 50.0]),
+                bounds=([0.0, -10.0, 0.0, 0.0, 0.0], [100.0, 100.0, 100.0, 50.0, 50.0]),
                 maxfev=30000,
             )
             pred_t = _tch_fwhm(theta_rad, *popt_t)
