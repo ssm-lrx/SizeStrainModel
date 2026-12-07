@@ -9,10 +9,10 @@ Developed at the X-Ray Laboratory (LRX), Department of Physics, Federal Universi
 - **Live Web Application (no installation required):** https://ssm-lrx-ufc.static.hf.space/index.html#home
 - **Standalone Windows Executable (`SizeStrainModel.exe`, ~9 MB):** [Download Latest Release](https://github.com/ssm-lrx/SizeStrainModel/releases/latest/download/SizeStrainModel.exe)
 - **Permanent Zenodo Archive (DOI):** https://doi.org/10.5281/zenodo.24717636
-- **Video Tutorials (3-Part Walkthrough):**
-  - [Video 1 — Extracting Instrumental Widths in GSAS-II](https://youtu.be/PkUvnB7u5i4)
-  - [Video 2 — Instrumental Calibration & Isotropic Models](https://youtu.be/GuKaJg4ZC1Q)
-  - [Video 3 — Anisotropic Models (WHP-UDSM, WHP-UDEDM & SSP-UDSM)](https://youtu.be/vK2JU230lEM)
+- **Video Tutorials (3-Part $\mathrm{CeO_2}$ Walkthrough — tutorial files bundled in `WebStatic/data/CeO2_Tutorial_Files.zip`):**
+  - [Video 1 (5:45) — Annealed $\mathrm{CeO_2}$ Instrumental Standard (`lebailsh.xy`) in GSAS-II & SSM SRM Calibration](https://youtu.be/PkUvnB7u5i4)
+  - [Video 2 (8:48) — Broadened $\mathrm{CeO_2}$ Sample (`lebailbr.xy`) in GSAS-II & Isotropic Models (WHP, SSP, HWP)](https://youtu.be/GuKaJg4ZC1Q)
+  - [Video 3 (1:47) — Anisotropic Models for Cubic $\mathrm{CeO_2}$ (WHP-UDSM, WHP-UDEDM & SSP-UDSM)](https://youtu.be/vK2JU230lEM)
 - **License:** MIT
 
 ---
@@ -42,7 +42,7 @@ Developed at the X-Ray Laboratory (LRX), Department of Physics, Federal Universi
 | Path | Description |
 |---|---|
 | `WebStatic/` | Zero-server static client-side web application (`index.html`, `app.js`, `ssm_engine.js`) and lightweight PyInstaller desktop launcher (`launcher.py`, `ssm_static.spec`). |
-| `Programa/` | Reference Python 3 scientific engine (`ssm_core.py`), session-isolated Flask web backend (`main.py`), HTML templates, and 19 automated `pytest` verification tests (`Programa/tests/`). |
+| `Programa/` | Reference Python 3 scientific engine (`ssm_core.py`), session-isolated Flask web backend (`main.py`), HTML templates, and 20 automated `pytest` verification tests (`Programa/tests/`). |
 | `LICENSE` | MIT License. |
 
 ---
@@ -68,7 +68,11 @@ pytest Programa/tests -q
 Always calibrate instrumental broadening using a standard reference material (SRM) measured on the **same diffractometer configuration** as the experimental sample. For openly available, peer-reviewed validation benchmarks compatible with the GSAS-II → SSM workflow:
 
 1. **IUCr CPD Size–Strain Round-Robin $\mathrm{CeO_2}$** (*Balzar et al., J. Appl. Cryst. 37, 911–924, 2004*):
-   - **Laboratory $\mathrm{Cu}\,K\alpha$ matched pair:** annealed $\mathrm{CeO_2}$ (`lebailsh.xy`) + broadened $\mathrm{CeO_2}$ (`lebailbr.xy`) + `CeO2.cif` (http://rexpd.org/).
+   - **Laboratory $\mathrm{Cu}\,K\alpha$ matched pair (`size_strain` archive at http://rexpd.org/):**
+     - `lebailsh.xy` (*sharp*): **instrumental standard** (strain-free annealed $\mathrm{CeO_2}$, 20°–150°) — refine with `CeO2.cif` and export CSV for SSM Step 1 (SRM).
+     - `lebailbr.xy` (*broadened*): **broadened specimen** (nanocrystalline $\mathrm{CeO_2}$ measured on the same diffractometer) — refine with `CeO2.cif` and export CSV for SSM Steps 2–3 (use the 9 isolated reflections below 90°).
+     - `CeO2.cif`: cubic fluorite ($Fm\bar{3}m$) structure used to refine **both** `lebailsh.xy` and `lebailbr.xy`.
+     - `ZnO.cif` & `size_strain.rxp`: ancillary REX archive files (**not used** for the $\mathrm{CeO_2}$ scans — `ZnO.cif` is an unrelated hexagonal phase and `size_strain.rxp` is a REX-only project file).
    - **Synchrotron ESRF BM16 matched pair ($\lambda = 0.0399826\ \mathrm{nm}$):** `massonsh.xye` + `massonbr.xye` + `ceo2.cif` (https://topas.webspace.durham.ac.uk/ceo2-size-strain/).
    - Cubic elastic stiffness constants (*Nakajima et al., Phys. Rev. B 50, 13297, 1994*): $c_{11} = 403$, $c_{12} = 105$, $c_{44} = 60\ \mathrm{GPa}$.
 2. **NIST SRM 1979 ($\mathrm{ZnO}$, hexagonal wurtzite $P6_3mc$)** (*Cline et al., J. Res. NIST 125, 125020, 2020*): certified ~15 nm and ~60 nm crystallite-size standards (https://doi.org/10.18434/M32269) for non-cubic hexagonal Voigt validation ($c_{11}=209.7$, $c_{12}=121.1$, $c_{13}=105.1$, $c_{33}=210.9$, $c_{44}=42.47\ \mathrm{GPa}$).
