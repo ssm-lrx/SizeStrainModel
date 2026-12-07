@@ -68,32 +68,39 @@
   }
 
   // -------------------------------------------------------------------------
-  // Robust CSV / TXT parser
+  // Robust Universal CSV / TXT parser (raw GSAS-II, HighScore, Origin, generic)
   // -------------------------------------------------------------------------
 
-  function normalizeHeader(name) {
-    return String(name)
-      .trim()
-      .replace(/^["']|["']$/g, "")
-      .toLowerCase()
-      .replace(/[\s_-]+/g, "");
+  const ALIASES_2THETA = [
+    "2theta", "twotheta", "2θ", "2th", "tth",
+    "pos2theta", "pos2th", "pos2θ", "position2theta", "position2th",
+    "position", "pos", "posicao", "angle", "angulo",
+    "2t", "theta2", "twoth", "braggangle", "bragg2theta",
+    "2thetaobs", "2thetacalc", "2thetadeg",
+  ];
+  const ALIASES_FWHM = [
+    "fwhm", "fwhmleft", "fwhmright", "fwhmobs", "fwhmdeg",
+    "fwhm2th", "fwhm2theta", "fwhm2θ",
+    "beta", "betaobs", "betahkl", "width", "breadth",
+    "integralbreadth", "peakwidth", "fullwidth",
+    "largura", "largurameiaaltura", "bobs", "w", "b",
+  ];
+  const ALIASES_H = ["h", "hindex", "millerh", "indh"];
+  const ALIASES_K = ["k", "kindex", "millerk", "indk"];
+  const ALIASES_L = ["l", "lindex", "millerl", "indl"];
+  const ALIASES_HKL = ["hkl", "miller", "millerindices", "plane", "plano", "reflection", "reflexao", "indices", "index"];
+
+  function stripAccents(str) {
+    return String(str).normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   }
 
-  function detectDelimiter(headerLine) {
-    const candidates = [",", ";", "\t"];
-    let best = ",";
-    let bestCount = 0;
-    for (const d of candidates) {
-      const count = headerLine.split(d).length - 1;
-      if (count > bestCount) {
-        bestCount = count;
-        best = d;
-      }
-    }
-    if (bestCount === 0 && /\s+/.test(headerLine.trim())) {
-      return " ";
-    }
-    return best;
+  function normalizeHeaderVariants(name) {
+    const raw = stripAccents(String(name || "").trim().replace(/^["']|["']$/g, "")).toLowerCase();
+    const withoutUnits = raw.replace(/\([^)]*\)|\[[^\]]*\]/g, "");
+    const clean = (s) => s.replace(/[\s_.\-/°º:()\[\]{}]+/g, "");
+    const full = clean(raw);
+    const base = clean(withoutUnits);
+    return base && base !== full ? [full, base] : [full];
   }
 
   function splitCSVLine(line, delim) {
@@ -118,38 +125,280 @@
     return out;
   }
 
+  function parseNumberToken(tok) {
+    const s = String(tok ?? "").trim().replace(/^["']|["']$/g, "");
+    if (!s) return NaN;
+    if (!/^[+-]?(\d+([.,]\d*)?|[.,]\d+)([eE][+-]?\d+)?$/.test(s)) return NaN;
+    return parseFloat(s.replace(",", "."));
+  }
+
+  function parseCombinedHkl(raw) {
+    const s = String(raw ?? "").trim().replace(/^["']|["']$/g, "").replace(/^[(\[{]+|[)\]}]+$/g, "").trim();
+    if (!s) return null;
+    const spaced = s.split(/[\s,;]+/).filter(Boolean);
+    if (spaced.length === 3) {
+      const vals = spaced.map((t) => parseNumberToken(t));
+      if (vals.every((v) => Number.isFinite(v))) return vals;
+    }
+    const compact = s.match(/-?\d/g);
+    if (compact && compact.length === 3 && compact.join("") === s.replace(/\s+/g, "")) {
+      return compact.map((t) => parseInt(t, 10));
+    }
+    return null;
+  }
+
+  function matchHeaderLine(line, requireHkl) {
+    const delims = [",", ";", "\t", " "];
+    let bestPartial = null;
+
+    for (const delim of delims) {
+      if (delim !== " " && !line.includes(delim)) continue;
+      const cols = splitCSVLine(line, delim);
+      if (cols.length < 2) continue;
+
+      const idxMap = {};
+      cols.forEach((c, idx) => {
+        for (const v of normalizeHeaderVariants(c)) {
+          if (v && idxMap[v] === undefined) idxMap[v] = idx;
+        }
+      });
+
+      const findFirst = (aliases, exclude = new Set()) => {
+        for (const a of aliases) {
+          if (idxMap[a] !== undefined && !exclude.has(idxMap[a])) return idxMap[a];
+        }
+        return -1;
+      };
+
+      const idx2th = findFirst(ALIASES_2THETA);
+      if (idx2th < 0) continue;
+      const idxFwhm = findFirst(ALIASES_FWHM, new Set([idx2th]));
+      if (idxFwhm < 0) continue;
+
+      const used = new Set([idx2th, idxFwhm]);
+      const idxH = findFirst(ALIASES_H, used);
+      const idxK = findFirst(ALIASES_K, used);
+      const idxL = findFirst(ALIASES_L, used);
+      const idxHkl = findFirst(ALIASES_HKL, used);
+      const hasSeparateHkl = idxH >= 0 && idxK >= 0 && idxL >= 0;
+      const hasCombinedHkl = idxHkl >= 0;
+
+      const candidate = {
+        delim,
+        rawHeaders: cols,
+        idx2th,
+        idxFwhm,
+        idxH: hasSeparateHkl ? idxH : -1,
+        idxK: hasSeparateHkl ? idxK : -1,
+        idxL: hasSeparateHkl ? idxL : -1,
+        idxHkl: !hasSeparateHkl && hasCombinedHkl ? idxHkl : -1,
+        hasHkl: hasSeparateHkl || hasCombinedHkl,
+      };
+
+      if (!requireHkl || candidate.hasHkl) {
+        return { matched: candidate, partial: null };
+      }
+      if (!bestPartial) bestPartial = candidate;
+    }
+    return { matched: null, partial: bestPartial };
+  }
+
+  function isUnitsOrSeparatorRow(cols, idx2th, idxFwhm) {
+    const a = String(cols[idx2th] ?? "").trim().toLowerCase();
+    const b = String(cols[idxFwhm] ?? "").trim().toLowerCase();
+    if (!a && !b) return true;
+    if (/^[-=_\s]+$/.test(a) || /^[-=_\s]+$/.test(b)) return true;
+    const unitPat = /^(\(?\[?\s*(deg|degrees|°|º|2th|°2th\.?|rad|nm|a|å|angstrom|counts|a\.u\.|int)\s*\]?\)?)$/i;
+    return unitPat.test(a) || unitPat.test(b);
+  }
+
+  function isSectionBoundaryLine(line) {
+    const low = line.trim().replace(/^["']|["']$/g, "").toLowerCase();
+    return (
+      /^phase\s*[,;\t:]/.test(low) ||
+      /^histogram\s*[,;\t:]/.test(low) ||
+      /^project\s*[,;\t:]/.test(low)
+    );
+  }
+
+  function detectPowderPatternProfile(lines) {
+    let hasGsasInstparm = false;
+    let hasGsasSamparm = false;
+    let hasGsasHistogram = false;
+    let genericProfileDetected = false;
+    const limit = Math.min(lines.length, 120);
+    const delims = [",", ";", "\t", " "];
+
+    for (let i = 0; i < limit; i++) {
+      const ln = lines[i];
+      const low = ln.trim().replace(/^["']|["']$/g, "").toLowerCase();
+      if (low.startsWith("instparm:")) hasGsasInstparm = true;
+      else if (low.startsWith("samparm:")) hasGsasSamparm = true;
+      else if (/^histogram\s*[,;\t:]/.test(low)) hasGsasHistogram = true;
+
+      for (const delim of delims) {
+        if (delim !== " " && !ln.includes(delim)) continue;
+        const cols = splitCSVLine(ln, delim);
+        if (cols.length < 2) continue;
+        const norm = new Set(cols.map((c) => c.toLowerCase().replace(/[^a-z0-9]/g, "")));
+        const hasAny = (keys) => keys.some((k) => norm.has(k));
+        if (
+          (norm.has("yobs") && hasAny(["ycalc", "ybkg", "ydiff", "weight", "x"])) ||
+          (norm.has("iobs") && hasAny(["icalc", "ibkg", "idiff"]))
+        ) {
+          return "gsas_powder_profile";
+        }
+        if (
+          hasAny(["intensity", "counts", "yobs", "iobs"]) &&
+          hasAny(["x", "2theta", "twotheta", "2th", "angle", "q"])
+        ) {
+          genericProfileDetected = true;
+        }
+      }
+    }
+
+    if ((hasGsasInstparm && hasGsasSamparm) || (hasGsasHistogram && hasGsasInstparm)) {
+      return "gsas_powder_profile";
+    }
+    if (genericProfileDetected) return "generic_intensity_profile";
+    return null;
+  }
+
+  function detectHeaderlessLayout(lines, requireHkl) {
+    const delims = [",", ";", "\t", " "];
+    for (const delim of delims) {
+      if (delim !== " " && !lines[0].includes(delim)) continue;
+      const sampleRows = lines.slice(0, Math.min(lines.length, 5)).map((l) => splitCSVLine(l, delim));
+      const ncols = sampleRows[0].length;
+      if (ncols < (requireHkl ? 5 : 2)) continue;
+
+      const numericRows = sampleRows.map((row) => row.map((tok) => parseNumberToken(tok)));
+      if (!numericRows.every((r) => r.length >= (requireHkl ? 5 : 2) && r.slice(0, requireHkl ? 5 : 2).every((v) => Number.isFinite(v)))) {
+        continue;
+      }
+
+      const isIntCol = (c) => numericRows.every((r) => Number.isFinite(r[c]) && Math.abs(r[c] - Math.round(r[c])) < 1e-6);
+      const isAngleCol = (c) => numericRows.every((r) => Number.isFinite(r[c]) && r[c] > 0 && r[c] < 180);
+      const isPosCol = (c) => numericRows.every((r) => Number.isFinite(r[c]) && r[c] > 0);
+      const nonZeroTriple = (c0, c1, c2) => numericRows.every((r) => !(r[c0] === 0 && r[c1] === 0 && r[c2] === 0));
+
+      if (ncols >= 5 && isIntCol(0) && isIntCol(1) && isIntCol(2) && nonZeroTriple(0, 1, 2) && isAngleCol(3) && isPosCol(4)) {
+        return {
+          delim,
+          idx2th: 3,
+          idxFwhm: 4,
+          idxH: 0,
+          idxK: 1,
+          idxL: 2,
+          idxHkl: -1,
+          note: "Headerless file detected as (h, k, l, 2-theta, FWHM).",
+        };
+      }
+      if (ncols >= 5 && isAngleCol(0) && isPosCol(1) && isIntCol(2) && isIntCol(3) && isIntCol(4) && nonZeroTriple(2, 3, 4)) {
+        return {
+          delim,
+          idx2th: 0,
+          idxFwhm: 1,
+          idxH: 2,
+          idxK: 3,
+          idxL: 4,
+          idxHkl: -1,
+          note: "Headerless file detected as (2-theta, FWHM, h, k, l).",
+        };
+      }
+      if (!requireHkl && isAngleCol(0) && isPosCol(1)) {
+        return {
+          delim,
+          idx2th: 0,
+          idxFwhm: 1,
+          idxH: -1,
+          idxK: -1,
+          idxL: -1,
+          idxHkl: -1,
+          note: "Headerless file detected as (2-theta, FWHM).",
+        };
+      }
+    }
+    return null;
+  }
+
   function parseDiffractionCSV(rawText, requireHkl = false) {
     const cleaned = String(rawText || "").replace(/^\uFEFF/, "");
-    const lines = cleaned
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter((l) => l.length > 0 && !l.startsWith("#"));
+    const rawLines = cleaned.split(/\r?\n/);
+    const lines = [];
+    const origLineNums = [];
+    for (let i = 0; i < rawLines.length; i++) {
+      const t = rawLines[i].trim();
+      if (!t || t.startsWith("#") || t.startsWith("//")) continue;
+      lines.push(t);
+      origLineNums.push(i + 1);
+    }
 
     if (lines.length < 2) {
       throw new SSMValidationError("The uploaded file is empty or does not contain enough rows.");
     }
 
-    const delim = detectDelimiter(lines[0]);
-    const rawHeaders = splitCSVLine(lines[0], delim);
-    const headerIdx = {};
-    rawHeaders.forEach((h, idx) => {
-      headerIdx[normalizeHeader(h)] = idx;
-    });
+    let headerRowIdx = -1;
+    let layout = null;
+    let partialHeader = null;
+    let phaseName = "";
+    const warnings = [];
 
-    function findIdx(aliases, displayName) {
-      for (const a of aliases) {
-        if (headerIdx[a] !== undefined) return headerIdx[a];
+    const scanLimit = Math.min(lines.length, 100);
+    for (let i = 0; i < scanLimit; i++) {
+      const mPhase = lines[i].match(/^["']?phase["']?\s*[,;\t:]\s*(.+)$/i);
+      if (mPhase && headerRowIdx < 0) {
+        phaseName = mPhase[1].trim().replace(/^["']|["']$/g, "");
       }
-      throw new SSMValidationError(
-        `Missing required column '${displayName}'. Found columns: ${rawHeaders.join(", ")}`
-      );
+      const { matched, partial } = matchHeaderLine(lines[i], requireHkl);
+      if (matched) {
+        headerRowIdx = i;
+        layout = matched;
+        break;
+      }
+      if (partial && !partialHeader) {
+        partialHeader = partial;
+      }
     }
 
-    const idx2th = findIdx(["2theta", "twotheta", "2θ", "tth", "pos2theta"], "2-theta");
-    const idxFwhm = findIdx(["fwhm", "beta", "width"], "FWHM");
-    const idxH = requireHkl ? findIdx(["h"], "h") : -1;
-    const idxK = requireHkl ? findIdx(["k"], "k") : -1;
-    const idxL = requireHkl ? findIdx(["l"], "l") : -1;
+    let dataStartIdx = headerRowIdx + 1;
+
+    if (!layout) {
+      if (partialHeader && requireHkl) {
+        throw new SSMValidationError(
+          `Missing required Miller index columns ('h', 'k', 'l' or combined 'hkl'). Found columns: ${partialHeader.rawHeaders.join(", ")}`
+        );
+      }
+      const profileKind = detectPowderPatternProfile(lines);
+      if (profileKind === "gsas_powder_profile") {
+        throw new SSMValidationError(
+          "This file is a full powder diffraction pattern (e.g., columns: x, y_obs, y_calc, y_bkg), " +
+            "not a peak/reflection list. In GSAS-II, please export via: " +
+            "Export → Powder data as → reflection list CSV file " +
+            "(which contains '2-theta', 'FWHM', and optional 'h', 'k', 'l')."
+        );
+      }
+      if (profileKind === "generic_intensity_profile") {
+        throw new SSMValidationError(
+          "This file appears to be a raw XRD intensity profile (2-theta vs. intensity/counts), " +
+            "not a fitted peak/reflection list. SSM requires a reflection list containing " +
+            "'2-theta' and 'FWHM' columns (plus 'h', 'k', 'l' for anisotropic models)."
+        );
+      }
+      const headerless = detectHeaderlessLayout(lines, requireHkl);
+      if (headerless) {
+        layout = headerless;
+        dataStartIdx = 0;
+        warnings.push(headerless.note);
+      } else {
+        const firstCols = splitCSVLine(lines[0], lines[0].includes(";") ? ";" : lines[0].includes("\t") ? "\t" : ",");
+        throw new SSMValidationError(
+          requireHkl
+            ? `Missing required columns ('2-theta', 'FWHM', and 'h, k, l' or 'hkl'). First line columns: ${firstCols.join(", ")}`
+            : `Missing required columns ('2-theta' and 'FWHM'). First line columns: ${firstCols.join(", ")}`
+        );
+      }
+    }
 
     const twoTheta = [];
     const fwhm = [];
@@ -157,33 +406,59 @@
     const kArr = [];
     const lArr = [];
 
-    for (let r = 1; r < lines.length; r++) {
-      const cols = splitCSVLine(lines[r], delim);
-      const raw2th = (cols[idx2th] ?? "").trim();
-      const rawFw = (cols[idxFwhm] ?? "").trim();
+    for (let r = dataStartIdx; r < lines.length; r++) {
+      const line = lines[r];
+      const lineNum = origLineNums[r];
+
+      // Stop cleanly if a second GSAS-II phase/histogram block begins after peaks were already read
+      if (twoTheta.length >= 2 && (isSectionBoundaryLine(line) || matchHeaderLine(line, false).matched)) {
+        warnings.push(
+          phaseName
+            ? `Multiple phase/section blocks detected in file; loaded the first phase ('${phaseName}').`
+            : "Multiple phase/section blocks detected in file; loaded the first phase block."
+        );
+        break;
+      }
+
+      const cols = splitCSVLine(line, layout.delim);
+      const raw2th = (cols[layout.idx2th] ?? "").trim();
+      const rawFw = (cols[layout.idxFwhm] ?? "").trim();
       if (!raw2th && !rawFw) continue;
 
-      const v2th = parseFloat(raw2th.replace(",", "."));
-      const vFw = parseFloat(rawFw.replace(",", "."));
+      if (twoTheta.length === 0 && isUnitsOrSeparatorRow(cols, layout.idx2th, layout.idxFwhm)) {
+        continue;
+      }
+
+      const v2th = parseNumberToken(raw2th);
+      const vFw = parseNumberToken(rawFw);
       if (!Number.isFinite(v2th) || !Number.isFinite(vFw)) {
-        throw new SSMValidationError(`Invalid numeric value at row ${r + 1} (2-theta='${raw2th}', FWHM='${rawFw}').`);
+        throw new SSMValidationError(`Invalid numeric value at row ${lineNum} (2-theta='${raw2th}', FWHM='${rawFw}').`);
       }
       if (!(v2th > 0 && v2th < 180)) {
-        throw new SSMValidationError(`Row ${r + 1}: 2-theta (${v2th}°) must be strictly between 0° and 180°.`);
+        throw new SSMValidationError(`Row ${lineNum}: 2-theta (${v2th}°) must be strictly between 0° and 180°.`);
       }
       if (!(vFw > 0)) {
-        throw new SSMValidationError(`Row ${r + 1}: FWHM (${vFw}°) must be strictly positive.`);
+        throw new SSMValidationError(`Row ${lineNum}: FWHM (${vFw}°) must be strictly positive.`);
       }
 
       if (requireHkl) {
-        const vh = parseFloat((cols[idxH] ?? "").replace(",", "."));
-        const vk = parseFloat((cols[idxK] ?? "").replace(",", "."));
-        const vl = parseFloat((cols[idxL] ?? "").replace(",", "."));
+        let vh, vk, vl;
+        if (layout.idxHkl >= 0) {
+          const parsedHkl = parseCombinedHkl(cols[layout.idxHkl]);
+          if (!parsedHkl) {
+            throw new SSMValidationError(`Invalid combined Miller indices (hkl='${cols[layout.idxHkl] ?? ""}') at row ${lineNum}.`);
+          }
+          [vh, vk, vl] = parsedHkl;
+        } else {
+          vh = parseNumberToken(cols[layout.idxH]);
+          vk = parseNumberToken(cols[layout.idxK]);
+          vl = parseNumberToken(cols[layout.idxL]);
+        }
         if (!Number.isFinite(vh) || !Number.isFinite(vk) || !Number.isFinite(vl)) {
-          throw new SSMValidationError(`Invalid Miller indices (h, k, l) at row ${r + 1}.`);
+          throw new SSMValidationError(`Invalid Miller indices (h, k, l) at row ${lineNum}.`);
         }
         if (vh === 0 && vk === 0 && vl === 0) {
-          throw new SSMValidationError(`Row ${r + 1}: Miller indices (h, k, l) cannot all be zero.`);
+          throw new SSMValidationError(`Row ${lineNum}: Miller indices (h, k, l) cannot all be zero.`);
         }
         hArr.push(vh);
         kArr.push(vk);
@@ -198,7 +473,7 @@
       throw new SSMValidationError("At least 2 valid diffraction peaks are required for fitting.");
     }
 
-    const out = { twoTheta, fwhm };
+    const out = { twoTheta, fwhm, warnings, phaseName };
     if (requireHkl) {
       out.h = hArr;
       out.k = kArr;
@@ -437,7 +712,7 @@
         thetaRad,
         fw,
         [0.01, -0.01, w0],
-        [-10, -10, 0],
+        [0, -10, 0],
         [100, 100, 100]
       );
       const predC = thetaRad.map((th) => cagliotiEval(th, fitC.p));
@@ -458,7 +733,7 @@
           thetaRad,
           fw,
           [0.005, -0.005, Math.max(w0 * 0.5, 1e-5), 0.01, Math.max(minFw * 0.3, 1e-4)],
-          [-10, -10, 0, 0, 0],
+          [0, -10, 0, 0, 0],
           [100, 100, 100, 50, 50],
           600
         );
