@@ -1,6 +1,6 @@
 # Size Strain Model (SSM)
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24717636.svg)](https://doi.org/10.5281/zenodo.24717636)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24717635.svg)](https://doi.org/10.5281/zenodo.24717635)
 
 **Isotropic & Anisotropic X-Ray Powder Diffraction (XRD) Line-Broadening Analysis Tool**
 
@@ -8,7 +8,7 @@ Developed at the X-Ray Laboratory (LRX), Department of Physics, Federal Universi
 
 - **Live Web Application (no installation required):** https://ssm-lrx-ufc.static.hf.space/index.html#home
 - **Standalone Windows Executable (`SizeStrainModel.exe`, ~9 MB):** [Download Latest Release](https://github.com/ssm-lrx/SizeStrainModel/releases/latest/download/SizeStrainModel.exe)
-- **Permanent Zenodo Archive (DOI):** https://doi.org/10.5281/zenodo.24717636
+- **Permanent Zenodo Archive (DOI):** https://doi.org/10.5281/zenodo.24717635
 - **Video Tutorials (3-Part $\mathrm{CeO_2}$ Walkthrough — tutorial files bundled in `WebStatic/data/CeO2_Tutorial_Files.zip`):**
   - [Video 1 (5:45) — Annealed $\mathrm{CeO_2}$ Instrumental Standard (`lebailsh.xy`) in GSAS-II & SSM SRM Calibration](https://youtu.be/PkUvnB7u5i4)
   - [Video 2 (8:48) — Broadened $\mathrm{CeO_2}$ Sample (`lebailbr.xy`) in GSAS-II & Isotropic Models (WHP, SSP, HWP)](https://youtu.be/GuKaJg4ZC1Q)
@@ -81,4 +81,4 @@ Always calibrate instrumental broadening using a standard reference material (SR
 
 ## Citation
 
-If you use **Size Strain Model (SSM)** in published work, please cite the accompanying *Journal of Applied Crystallography* manuscript and the Zenodo software archive DOI: **https://doi.org/10.5281/zenodo.24717636**.
+If you use **Size Strain Model (SSM)** in published work, please cite the accompanying *Journal of Applied Crystallography* manuscript and the Zenodo software archive DOI: **https://doi.org/10.5281/zenodo.24717635**.
