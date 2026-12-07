@@ -1,11 +1,18 @@
 # Size Strain Model (SSM)
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24717636.svg)](https://doi.org/10.5281/zenodo.24717636)
+
 **Isotropic & Anisotropic X-Ray Powder Diffraction (XRD) Line-Broadening Analysis Tool**
 
 Developed at the X-Ray Laboratory (LRX), Department of Physics, Federal University of Ceará (UFC), Brazil.
 
 - **Live Web Application (no installation required):** https://ssm-lrx-ufc.static.hf.space/index.html#home
 - **Standalone Windows Executable (`SizeStrainModel.exe`, ~9 MB):** [Download Latest Release](https://github.com/ssm-lrx/SizeStrainModel/releases/latest/download/SizeStrainModel.exe)
+- **Permanent Zenodo Archive (DOI):** https://doi.org/10.5281/zenodo.24717636
+- **Video Tutorials (3-Part Walkthrough):**
+  - [Video 1 — Extracting Instrumental Widths in GSAS-II](https://youtu.be/PkUvnB7u5i4)
+  - [Video 2 — Instrumental Calibration & Isotropic Models](https://youtu.be/GuKaJg4ZC1Q)
+  - [Video 3 — Anisotropic Models (WHP-UDSM, WHP-UDEDM & SSP-UDSM)](https://youtu.be/vK2JU230lEM)
 - **License:** MIT
 
 ---
@@ -58,12 +65,16 @@ pytest Programa/tests -q
 
 ## Recommended Benchmark Datasets
 
-For openly available tutorial datasets compatible with the GSAS-II → SSM workflow, see the official GSAS-II tutorials repository (https://advancedphotonsource.github.io/GSAS-II-tutorials/), in particular:
-1. **$\mathrm{LaB_6}$ (NIST SRM 660)** — *Create Instrument Parameter File (`CWInstDemo`)* for instrumental calibration.
-2. **Fluoroapatite (`FAP`, $\mathrm{Ca_5F(PO_4)_3}$, hexagonal $P6_3/m$)** — *Fitting laboratory X-ray powder data for fluoroapatite*.
+Always calibrate instrumental broadening using a standard reference material (SRM) measured on the **same diffractometer configuration** as the experimental sample. For openly available, peer-reviewed validation benchmarks compatible with the GSAS-II → SSM workflow:
+
+1. **IUCr CPD Size–Strain Round-Robin $\mathrm{CeO_2}$** (*Balzar et al., J. Appl. Cryst. 37, 911–924, 2004*):
+   - **Laboratory $\mathrm{Cu}\,K\alpha$ matched pair:** annealed $\mathrm{CeO_2}$ (`lebailsh.xy`) + broadened $\mathrm{CeO_2}$ (`lebailbr.xy`) + `CeO2.cif` (http://rexpd.org/).
+   - **Synchrotron ESRF BM16 matched pair ($\lambda = 0.0399826\ \mathrm{nm}$):** `massonsh.xye` + `massonbr.xye` + `ceo2.cif` (https://topas.webspace.durham.ac.uk/ceo2-size-strain/).
+   - Cubic elastic stiffness constants (*Nakajima et al., Phys. Rev. B 50, 13297, 1994*): $c_{11} = 403$, $c_{12} = 105$, $c_{44} = 60\ \mathrm{GPa}$.
+2. **NIST SRM 1979 ($\mathrm{ZnO}$, hexagonal wurtzite $P6_3mc$)** (*Cline et al., J. Res. NIST 125, 125020, 2020*): certified ~15 nm and ~60 nm crystallite-size standards (https://doi.org/10.18434/M32269) for non-cubic hexagonal Voigt validation ($c_{11}=209.7$, $c_{12}=121.1$, $c_{13}=105.1$, $c_{33}=210.9$, $c_{44}=42.47\ \mathrm{GPa}$).
 
 ---
 
 ## Citation
 
-If you use **Size Strain Model (SSM)** in published work, please cite the accompanying *Powder Diffraction* manuscript and the Zenodo software archive DOI.
+If you use **Size Strain Model (SSM)** in published work, please cite the accompanying *Journal of Applied Crystallography* manuscript and the Zenodo software archive DOI: **https://doi.org/10.5281/zenodo.24717636**.
