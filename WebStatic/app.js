@@ -7,11 +7,35 @@
 
   const E = window.SSMEngine;
 
+  // YouTube video tutorial URLs (unlisted):
+  const VIDEO_TUTORIALS = {
+    gsas: {
+      title: "Video 1 — Extracting Instrumental Widths in GSAS-II",
+      url: "https://youtu.be/PkUvnB7u5i4",
+    },
+    iso: {
+      title: "Video 2 — Instrumental Calibration & Isotropic Models",
+      url: "https://youtu.be/GuKaJg4ZC1Q",
+    },
+    aniso: {
+      title: "Video 3 — Anisotropic Models (WHP-UDSM, WHP-UDEDM & SSP-UDSM)",
+      url: "https://youtu.be/vK2JU230lEM",
+    },
+  };
+
+  const EXAMPLE_FILES = {
+    inst: { path: "./data/Instrumental_data.csv", label: "Instrumental_data.csv (LaB6 SRM 660)" },
+    exp: { path: "./data/Experimental_data.csv", label: "Experimental_data.csv (CoFe2O4)" },
+  };
+
   const state = {
     instResult: null,
     lastIsoResult: null,
     lastAnisoResult: null,
     sampleCsvText: { iso: null, aniso: null },
+    sampleFileName: { iso: "", aniso: "" },
+    lastParsed: { iso: null, aniso: null },
+    excludedIndices: { iso: new Set(), aniso: new Set() },
     elasticValues: {},
   };
 
@@ -173,6 +197,147 @@
     URL.revokeObjectURL(url);
   }
 
+  async function fetchBundledCSV(path) {
+    const resp = await fetch(path, { cache: "no-cache" });
+    if (!resp.ok) {
+      throw new Error(`Could not load bundled example file (${path}).`);
+    }
+    return await resp.text();
+  }
+
+  function goToVideoTutorials() {
+    showTab("help");
+    setTimeout(() => {
+      const el = document.getElementById("help-video-tutorials");
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 60);
+  }
+
+  function openVideoTutorial(key, ev) {
+    if (ev) ev.preventDefault();
+    const item = VIDEO_TUTORIALS[key];
+    if (item && item.url && item.url.trim()) {
+      window.open(item.url.trim(), "_blank", "noopener,noreferrer");
+      return;
+    }
+    const label = item ? item.title : "Video tutorial";
+    showTab("help");
+    showAlert(
+      `${label} is being finalized and will be linked here shortly. Meanwhile, you can follow the Worked Examples below or download the bundled LaB6 / CoFe2O4 CSV files.`,
+      "info"
+    );
+    setTimeout(() => {
+      const el = document.getElementById("help-video-tutorials");
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 80);
+  }
+
+  function updateFileStatus(prefix, filename) {
+    const el = document.getElementById(`${prefix}-file-status`);
+    if (!el) return;
+    if (filename) {
+      el.innerHTML = `<span class="text-success fw-semibold"><i class="fas fa-check-circle me-1"></i>Loaded: ${escapeHtml(filename)}</span> <span class="text-muted">(you can switch models without re-uploading)</span>`;
+    } else if (prefix === "inst") {
+      el.innerHTML = `Required columns: <code>2-theta</code> and <code>FWHM</code> (degrees). Comma, semicolon, tab, or space delimiters are auto-detected.`;
+    } else if (prefix === "iso") {
+      el.innerHTML = `Required columns: <code>2-theta</code> and <code>FWHM</code> (degrees).`;
+    } else {
+      el.innerHTML = `Required columns: <code>2-theta</code>, <code>FWHM</code>, <code>h</code>, <code>k</code>, <code>l</code>.`;
+    }
+  }
+
+  async function loadExampleInstrumental() {
+    clearAlert();
+    try {
+      const text = await fetchBundledCSV(EXAMPLE_FILES.inst.path);
+      document.getElementById("inst-wave").value = "Cu";
+      toggleCustomWl("inst");
+      document.getElementById("inst-file").value = "";
+      updateFileStatus("inst", EXAMPLE_FILES.inst.label);
+      runInstrumentalFromText(text, EXAMPLE_FILES.inst.label);
+    } catch (err) {
+      showAlert(err.message || String(err), "danger");
+    }
+  }
+
+  async function loadExampleIsotropic() {
+    clearAlert();
+    try {
+      const text = await fetchBundledCSV(EXAMPLE_FILES.exp.path);
+      state.sampleCsvText.iso = text;
+      state.sampleFileName.iso = EXAMPLE_FILES.exp.label;
+      state.excludedIndices.iso = new Set();
+      document.getElementById("iso-wave").value = "Cu";
+      toggleCustomWl("iso");
+      document.getElementById("iso-k").value = "0.9";
+      document.getElementById("iso-file").value = "";
+      updateFileStatus("iso", EXAMPLE_FILES.exp.label);
+      executeIsotropicFit();
+    } catch (err) {
+      showAlert(err.message || String(err), "danger");
+    }
+  }
+
+  async function loadExampleAnisotropic() {
+    clearAlert();
+    try {
+      const text = await fetchBundledCSV(EXAMPLE_FILES.exp.path);
+      state.sampleCsvText.aniso = text;
+      state.sampleFileName.aniso = EXAMPLE_FILES.exp.label;
+      state.excludedIndices.aniso = new Set();
+      document.getElementById("aniso-wave").value = "Cu";
+      toggleCustomWl("aniso");
+      document.getElementById("aniso-k").value = "0.9";
+      document.getElementById("aniso-file").value = "";
+      loadCoFe2O4Preset();
+      updateFileStatus("aniso", EXAMPLE_FILES.exp.label);
+      executeAnisotropicFit();
+    } catch (err) {
+      showAlert(err.message || String(err), "danger");
+    }
+  }
+
+  async function runQuickDemo() {
+    clearAlert();
+    try {
+      const [instText, expText] = await Promise.all([
+        fetchBundledCSV(EXAMPLE_FILES.inst.path),
+        fetchBundledCSV(EXAMPLE_FILES.exp.path),
+      ]);
+
+      document.getElementById("inst-wave").value = "Cu";
+      toggleCustomWl("inst");
+      updateFileStatus("inst", EXAMPLE_FILES.inst.label);
+      runInstrumentalFromText(instText, EXAMPLE_FILES.inst.label);
+
+      state.sampleCsvText.iso = expText;
+      state.sampleFileName.iso = EXAMPLE_FILES.exp.label;
+      state.excludedIndices.iso = new Set();
+      document.getElementById("iso-wave").value = "Cu";
+      toggleCustomWl("iso");
+      document.getElementById("iso-k").value = "0.9";
+      updateFileStatus("iso", EXAMPLE_FILES.exp.label);
+
+      state.sampleCsvText.aniso = expText;
+      state.sampleFileName.aniso = EXAMPLE_FILES.exp.label;
+      state.excludedIndices.aniso = new Set();
+      document.getElementById("aniso-wave").value = "Cu";
+      toggleCustomWl("aniso");
+      document.getElementById("aniso-k").value = "0.9";
+      loadCoFe2O4Preset();
+      updateFileStatus("aniso", EXAMPLE_FILES.exp.label);
+
+      showTab("iso");
+      executeIsotropicFit();
+      showAlert(
+        "Demo ready: LaB6 (SRM 660) calibration + CoFe2O4 benchmark fitted. Switch between WHP/SSP/HWP or open Anisotropic Models to test UDSM, UDEDM, and SSP-UDSM immediately.",
+        "success"
+      );
+    } catch (err) {
+      showAlert(err.message || String(err), "danger");
+    }
+  }
+
   // -------------------------------------------------------------------------
   // Instrumental Calibration
   // -------------------------------------------------------------------------
@@ -183,11 +348,12 @@
     const fileInput = document.getElementById("inst-file");
     const file = fileInput.files && fileInput.files[0];
     if (!file) {
-      showAlert("Please choose a CSV/TXT instrumental file before fitting.", "warning");
+      showAlert("Please choose a CSV/TXT instrumental file or click 'Load Example (LaB6 SRM 660)'.", "warning");
       return;
     }
     try {
       const text = await readFileAsText(file);
+      updateFileStatus("inst", file.name);
       runInstrumentalFromText(text, file.name);
     } catch (err) {
       showAlert(err.message || String(err), "danger");
@@ -205,6 +371,9 @@
       state.instResult = res;
       updateSRMBadges();
       renderInstrumentalResult(res);
+      if (parsed.warnings && parsed.warnings.length > 0) {
+        showAlert(parsed.warnings.join(" "), "info");
+      }
     } catch (err) {
       showAlert(err.message || String(err), "danger");
     }
@@ -260,6 +429,7 @@
     state.instResult = null;
     document.getElementById("inst-file").value = "";
     document.getElementById("inst-result-card").classList.add("d-none");
+    updateFileStatus("inst", "");
     updateSRMBadges();
     showAlert("Instrumental calibration cleared.", "info");
   }
@@ -281,37 +451,65 @@
     clearAlert();
     try {
       const fileInp = document.getElementById("iso-file");
-      if (!fileInp.files || !fileInp.files[0]) {
-        showAlert("Please upload a CSV/TXT experimental diffraction file.", "warning");
+      if (fileInp.files && fileInp.files[0]) {
+        state.sampleCsvText.iso = await readFileAsText(fileInp.files[0]);
+        state.sampleFileName.iso = fileInp.files[0].name;
+        state.excludedIndices.iso = new Set();
+        updateFileStatus("iso", fileInp.files[0].name);
+      }
+      if (!state.sampleCsvText.iso) {
+        showAlert("Please upload a CSV/TXT experimental diffraction file or click 'Load Example (CoFe2O4)'.", "warning");
         return;
       }
-      const csvText = await readFileAsText(fileInp.files[0]);
-
-      const wl = E.resolveWavelength(
-        document.getElementById("iso-wave").value,
-        document.getElementById("iso-custom-wl").value
-      );
-      const K = parseFloat(document.getElementById("iso-k").value);
-      const model = document.getElementById("iso-model").value;
-      const deconvMode = document.getElementById("iso-deconv").value;
-      const parsed = E.parseDiffractionCSV(csvText, false);
-
-      const res = E.fitIsotropicModel({
-        model,
-        twoThetaDeg: parsed.twoTheta,
-        fwhmObsDeg: parsed.fwhm,
-        wavelengthNm: wl.wavelengthNm,
-        shapeFactor: K,
-        instState: state.instResult ? state.instResult.inst_state : null,
-        deconvMode,
-        wavelengthLabel: wl.label,
-      });
-
-      state.lastIsoResult = res;
-      renderModelResult("iso", res);
+      executeIsotropicFit();
     } catch (err) {
       showAlert(err.message || String(err), "danger");
     }
+  }
+
+  function executeIsotropicFit() {
+    const wl = E.resolveWavelength(
+      document.getElementById("iso-wave").value,
+      document.getElementById("iso-custom-wl").value
+    );
+    const K = parseFloat(document.getElementById("iso-k").value);
+    const model = document.getElementById("iso-model").value;
+    const deconvMode = document.getElementById("iso-deconv").value;
+    const parsed = E.parseDiffractionCSV(state.sampleCsvText.iso, false);
+    state.lastParsed.iso = parsed;
+
+    const excl = state.excludedIndices.iso;
+    const activeIdx = [];
+    const twoTheta = [];
+    const fwhm = [];
+    for (let i = 0; i < parsed.twoTheta.length; i++) {
+      if (!excl.has(i)) {
+        activeIdx.push(i);
+        twoTheta.push(parsed.twoTheta[i]);
+        fwhm.push(parsed.fwhm[i]);
+      }
+    }
+    if (twoTheta.length < 2) {
+      throw new Error("At least 2 reflections must remain selected to perform linear regression.");
+    }
+
+    const res = E.fitIsotropicModel({
+      model,
+      twoThetaDeg: twoTheta,
+      fwhmObsDeg: fwhm,
+      wavelengthNm: wl.wavelengthNm,
+      shapeFactor: K,
+      instState: state.instResult ? state.instResult.inst_state : null,
+      deconvMode,
+      wavelengthLabel: wl.label,
+    });
+
+    if (parsed.warnings && parsed.warnings.length > 0) {
+      res.warnings = [...parsed.warnings, ...(res.warnings || [])];
+    }
+    res._activeOrigIndices = activeIdx;
+    state.lastIsoResult = res;
+    renderModelResult("iso", res);
   }
 
   // -------------------------------------------------------------------------
@@ -421,76 +619,134 @@
     clearAlert();
     try {
       const fileInp = document.getElementById("aniso-file");
-      if (!fileInp.files || !fileInp.files[0]) {
-        showAlert("Please upload a CSV/TXT experimental diffraction file with h, k, l columns.", "warning");
+      if (fileInp.files && fileInp.files[0]) {
+        state.sampleCsvText.aniso = await readFileAsText(fileInp.files[0]);
+        state.sampleFileName.aniso = fileInp.files[0].name;
+        state.excludedIndices.aniso = new Set();
+        updateFileStatus("aniso", fileInp.files[0].name);
+      }
+      if (!state.sampleCsvText.aniso) {
+        showAlert("Please upload a CSV/TXT experimental diffraction file with h, k, l columns or click 'Load Full CoFe2O4 Example'.", "warning");
         return;
       }
-      const csvText = await readFileAsText(fileInp.files[0]);
+      executeAnisotropicFit();
+    } catch (err) {
+      showAlert(err.message || String(err), "danger");
+    }
+  }
 
-      const wl = E.resolveWavelength(
-        document.getElementById("aniso-wave").value,
-        document.getElementById("aniso-custom-wl").value
-      );
-      const K = parseFloat(document.getElementById("aniso-k").value);
-      const model = document.getElementById("aniso-model").value;
-      const deconvMode = document.getElementById("aniso-deconv").value;
-      const crystalSystem = document.getElementById("crystal-system").value;
-      const inputType = document.getElementById("elastic-type").value;
-      const unit = document.getElementById("elastic-unit").value;
+  function executeAnisotropicFit() {
+    const wl = E.resolveWavelength(
+      document.getElementById("aniso-wave").value,
+      document.getElementById("aniso-custom-wl").value
+    );
+    const K = parseFloat(document.getElementById("aniso-k").value);
+    const model = document.getElementById("aniso-model").value;
+    const deconvMode = document.getElementById("aniso-deconv").value;
+    const crystalSystem = document.getElementById("crystal-system").value;
+    const inputType = document.getElementById("elastic-type").value;
+    const unit = document.getElementById("elastic-unit").value;
 
-      const values = {};
-      document.querySelectorAll("#elastic-fields input[data-el-key]").forEach((inp) => {
-        if (inp.value !== "") values[inp.dataset.elKey] = parseFloat(inp.value.replace(",", "."));
-      });
-      state.elasticValues = Object.assign({}, values);
+    const values = {};
+    document.querySelectorAll("#elastic-fields input[data-el-key]").forEach((inp) => {
+      if (inp.value !== "") values[inp.dataset.elKey] = parseFloat(inp.value.replace(",", "."));
+    });
+    state.elasticValues = Object.assign({}, values);
 
-      const lattice = {
-        a: parseFloat(document.getElementById("lat-a").value) || 1.0,
-        b: parseFloat(document.getElementById("lat-b").value) || 1.0,
-        c: parseFloat(document.getElementById("lat-c").value) || 1.0,
-        alpha: parseFloat(document.getElementById("lat-alpha").value) || 90.0,
-        beta: parseFloat(document.getElementById("lat-beta").value) || 90.0,
-        gamma: parseFloat(document.getElementById("lat-gamma").value) || 90.0,
-      };
-      if (crystalSystem === "cubic") {
-        lattice.b = lattice.c = lattice.a;
-        lattice.alpha = lattice.beta = lattice.gamma = 90.0;
-      } else if (crystalSystem === "tetragonal_high" || crystalSystem === "tetragonal_low") {
-        lattice.b = lattice.a;
-        lattice.alpha = lattice.beta = lattice.gamma = 90.0;
-      } else if (crystalSystem === "hexagonal" || crystalSystem === "trigonal_high" || crystalSystem === "trigonal_low") {
-        lattice.b = lattice.a;
-        lattice.alpha = lattice.beta = 90.0;
-        lattice.gamma = 120.0;
-      } else if (crystalSystem === "orthorhombic") {
-        lattice.alpha = lattice.beta = lattice.gamma = 90.0;
-      } else if (crystalSystem === "monoclinic") {
-        lattice.alpha = lattice.gamma = 90.0;
+    const lattice = {
+      a: parseFloat(document.getElementById("lat-a").value) || 1.0,
+      b: parseFloat(document.getElementById("lat-b").value) || 1.0,
+      c: parseFloat(document.getElementById("lat-c").value) || 1.0,
+      alpha: parseFloat(document.getElementById("lat-alpha").value) || 90.0,
+      beta: parseFloat(document.getElementById("lat-beta").value) || 90.0,
+      gamma: parseFloat(document.getElementById("lat-gamma").value) || 90.0,
+    };
+    if (crystalSystem === "cubic") {
+      lattice.b = lattice.c = lattice.a;
+      lattice.alpha = lattice.beta = lattice.gamma = 90.0;
+    } else if (crystalSystem === "tetragonal_high" || crystalSystem === "tetragonal_low") {
+      lattice.b = lattice.a;
+      lattice.alpha = lattice.beta = lattice.gamma = 90.0;
+    } else if (crystalSystem === "hexagonal" || crystalSystem === "trigonal_high" || crystalSystem === "trigonal_low") {
+      lattice.b = lattice.a;
+      lattice.alpha = lattice.beta = 90.0;
+      lattice.gamma = 120.0;
+    } else if (crystalSystem === "orthorhombic") {
+      lattice.alpha = lattice.beta = lattice.gamma = 90.0;
+    } else if (crystalSystem === "monoclinic") {
+      lattice.alpha = lattice.gamma = 90.0;
+    }
+
+    const { S_gpa_inv, warnings: elWarnings } = E.prepareComplianceGpaInv(crystalSystem, values, inputType, unit);
+    const parsed = E.parseDiffractionCSV(state.sampleCsvText.aniso, true);
+    state.lastParsed.aniso = parsed;
+
+    const excl = state.excludedIndices.aniso;
+    const activeIdx = [];
+    const twoTheta = [], fwhm = [], hv = [], kv = [], lv = [];
+    for (let i = 0; i < parsed.twoTheta.length; i++) {
+      if (!excl.has(i)) {
+        activeIdx.push(i);
+        twoTheta.push(parsed.twoTheta[i]);
+        fwhm.push(parsed.fwhm[i]);
+        hv.push(parsed.h[i]);
+        kv.push(parsed.k[i]);
+        lv.push(parsed.l[i]);
       }
+    }
+    if (twoTheta.length < 2) {
+      throw new Error("At least 2 reflections must remain selected to perform linear regression.");
+    }
 
-      const { S_gpa_inv, warnings: elWarnings } = E.prepareComplianceGpaInv(crystalSystem, values, inputType, unit);
-      const parsed = E.parseDiffractionCSV(csvText, true);
+    const res = E.fitAnisotropicModel({
+      model,
+      twoThetaDeg: twoTheta,
+      fwhmObsDeg: fwhm,
+      h: hv,
+      k: kv,
+      l: lv,
+      wavelengthNm: wl.wavelengthNm,
+      shapeFactor: K,
+      S_gpa_inv,
+      lattice,
+      crystalSystem,
+      instState: state.instResult ? state.instResult.inst_state : null,
+      deconvMode,
+      wavelengthLabel: wl.label,
+      extraWarnings: [...(parsed.warnings || []), ...elWarnings],
+    });
 
-      const res = E.fitAnisotropicModel({
-        model,
-        twoThetaDeg: parsed.twoTheta,
-        fwhmObsDeg: parsed.fwhm,
-        h: parsed.h,
-        k: parsed.k,
-        l: parsed.l,
-        wavelengthNm: wl.wavelengthNm,
-        shapeFactor: K,
-        S_gpa_inv,
-        lattice,
-        crystalSystem,
-        instState: state.instResult ? state.instResult.inst_state : null,
-        deconvMode,
-        wavelengthLabel: wl.label,
-        extraWarnings: elWarnings,
+    res._activeOrigIndices = activeIdx;
+    state.lastAnisoResult = res;
+    renderModelResult("aniso", res);
+  }
+
+  function refitSelectedPeaks(prefix) {
+    clearAlert();
+    try {
+      const checks = document.querySelectorAll(`#${prefix}-table-wrap input[data-peak-idx]`);
+      const excl = new Set();
+      checks.forEach((cb) => {
+        if (!cb.checked) excl.add(parseInt(cb.dataset.peakIdx, 10));
       });
+      state.excludedIndices[prefix] = excl;
+      if (prefix === "iso") executeIsotropicFit();
+      else executeAnisotropicFit();
+      const wrap = document.getElementById(`${prefix}-table-wrap`);
+      if (wrap) wrap.classList.add("show");
+    } catch (err) {
+      showAlert(err.message || String(err), "danger");
+    }
+  }
 
-      state.lastAnisoResult = res;
-      renderModelResult("aniso", res);
+  function resetAllPeaks(prefix) {
+    clearAlert();
+    try {
+      state.excludedIndices[prefix] = new Set();
+      if (prefix === "iso") executeIsotropicFit();
+      else executeAnisotropicFit();
+      const wrap = document.getElementById(`${prefix}-table-wrap`);
+      if (wrap) wrap.classList.add("show");
     } catch (err) {
       showAlert(err.message || String(err), "danger");
     }
@@ -530,9 +786,32 @@
       : "";
 
     const isAniso = res.kind === "anisotropic";
-    const tableRows = res.rows
-      .map(
-        (r) => `<tr>
+    const parsed = state.lastParsed[prefix];
+    const excl = state.excludedIndices[prefix] || new Set();
+    const activeOrig = res._activeOrigIndices || [];
+    const matchedOrig = new Set();
+
+    // Map each fitted row to its original index in parsed data
+    const fittedRowsHtml = res.rows
+      .map((r) => {
+        let origIdx = -1;
+        if (parsed) {
+          for (const idx of activeOrig) {
+            if (
+              !matchedOrig.has(idx) &&
+              Math.abs(parsed.twoTheta[idx] - r.two_theta) < 1e-6 &&
+              Math.abs(parsed.fwhm[idx] - r.fwhm_obs) < 1e-6
+            ) {
+              origIdx = idx;
+              matchedOrig.add(idx);
+              break;
+            }
+          }
+        }
+        return `<tr>
+          <td class="text-center">
+            ${origIdx >= 0 ? `<input type="checkbox" class="form-check-input" data-peak-idx="${origIdx}" checked title="Include this reflection in regression">` : ""}
+          </td>
           ${isAniso ? `<td class="fw-semibold">(${r.h} ${r.k} ${r.l})</td>` : ""}
           <td>${r.two_theta.toFixed(3)}</td>
           <td>${r.d_nm.toFixed(4)}</td>
@@ -543,9 +822,30 @@
           <td>${r.x.toExponential(4)}</td>
           <td>${r.y.toExponential(4)}</td>
           <td>${r.y_fit.toExponential(4)}</td>
-        </tr>`
-      )
+        </tr>`;
+      })
       .join("");
+
+    let excludedRowsHtml = "";
+    if (parsed && excl.size > 0) {
+      const sortedExcl = Array.from(excl).sort((a, b) => a - b);
+      excludedRowsHtml = sortedExcl
+        .map((idx) => `<tr class="table-secondary text-muted">
+          <td class="text-center">
+            <input type="checkbox" class="form-check-input" data-peak-idx="${idx}" title="Re-include this reflection">
+          </td>
+          ${isAniso ? `<td>(${parsed.h[idx]} ${parsed.k[idx]} ${parsed.l[idx]})</td>` : ""}
+          <td>${parsed.twoTheta[idx].toFixed(3)}</td>
+          <td>—</td>
+          <td>${parsed.fwhm[idx].toFixed(4)}</td>
+          <td>—</td>
+          <td><em>Excluded</em></td>
+          ${isAniso ? `<td>—</td><td>—</td>` : ""}
+          <td>—</td><td>—</td><td>—</td>
+        </tr>`)
+        .join("");
+    }
+    const tableRows = fittedRowsHtml + excludedRowsHtml;
 
     card.innerHTML = `
       <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
@@ -608,10 +908,20 @@
       </div>
 
       <div class="collapse" id="${prefix}-table-wrap">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+          <span class="small text-muted">Uncheck outlier/overlapping reflections and click <strong>Refit Selected Peaks</strong> to recalculate.</span>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-primary btn-sm" onclick="refitSelectedPeaks('${prefix}')">
+              <i class="fas fa-rotate me-1"></i>Refit Selected Peaks
+            </button>
+            ${excl.size > 0 ? `<button type="button" class="btn btn-outline-secondary btn-sm" onclick="resetAllPeaks('${prefix}')">Reset All (${excl.size} excluded)</button>` : ""}
+          </div>
+        </div>
         <div class="table-responsive">
           <table class="table table-sm table-striped table-hover align-middle small">
             <thead class="table-light">
               <tr>
+                <th class="text-center">Use</th>
                 ${isAniso ? "<th>(h k l)</th>" : ""}
                 <th>2θ (°)</th><th>d (nm)</th><th>FWHM<sub>obs</sub> (°)</th>
                 <th>FWHM<sub>inst</sub> (°)</th><th>FWHM<sub>corr</sub> (°)</th>
@@ -650,12 +960,18 @@
     state.lastIsoResult = null;
     state.lastAnisoResult = null;
     state.sampleCsvText = { iso: null, aniso: null };
+    state.sampleFileName = { iso: "", aniso: "" };
+    state.lastParsed = { iso: null, aniso: null };
+    state.excludedIndices = { iso: new Set(), aniso: new Set() };
     state.elasticValues = {};
 
     ["inst-file", "iso-file", "aniso-file"].forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.value = "";
     });
+    updateFileStatus("inst", "");
+    updateFileStatus("iso", "");
+    updateFileStatus("aniso", "");
 
     ["inst-result-card", "iso-result-card", "aniso-result-card"].forEach((id) => {
       const el = document.getElementById(id);
@@ -673,6 +989,12 @@
   // Expose handlers to inline HTML events
   window.showTab = showTab;
   window.toggleCustomWl = toggleCustomWl;
+  window.goToVideoTutorials = goToVideoTutorials;
+  window.openVideoTutorial = openVideoTutorial;
+  window.loadExampleInstrumental = loadExampleInstrumental;
+  window.loadExampleIsotropic = loadExampleIsotropic;
+  window.loadExampleAnisotropic = loadExampleAnisotropic;
+  window.runQuickDemo = runQuickDemo;
   window.handleInstrumentalSubmit = handleInstrumentalSubmit;
   window.clearInstrumentalOnly = clearInstrumentalOnly;
   window.exportInstrumental = exportInstrumental;
@@ -681,10 +1003,21 @@
   window.renderElasticInputs = renderElasticInputs;
   window.loadCoFe2O4Preset = loadCoFe2O4Preset;
   window.handleAnisotropicSubmit = handleAnisotropicSubmit;
+  window.refitSelectedPeaks = refitSelectedPeaks;
+  window.resetAllPeaks = resetAllPeaks;
   window.exportModel = exportModel;
   window.clearAllData = clearAllData;
 
   function applyEnvironmentUI() {
+    document.querySelectorAll("a[data-video-key]").forEach((a) => {
+      const item = VIDEO_TUTORIALS[a.dataset.videoKey];
+      if (item && item.url && item.url.trim()) {
+        a.href = item.url.trim();
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+      }
+    });
+
     const host = (window.location.hostname || "").toLowerCase();
     const isDesktopApp =
       host === "127.0.0.1" ||
@@ -698,14 +1031,20 @@
     if (dlBtn) dlBtn.classList.add("d-none");
 
     const titleEl = document.getElementById("help-resources-title");
-    if (titleEl) titleEl.innerHTML = '<i class="fas fa-book-open"></i>Official Tutorials';
+    if (titleEl) titleEl.innerHTML = '<i class="fas fa-book-open"></i>Tutorial &amp; Sample Data';
 
     const descEl = document.getElementById("help-resources-desc");
     if (descEl) {
       descEl.innerHTML =
-        "Access official benchmark diffraction datasets from GSAS-II (e.g., LaB<sub>6</sub> SRM 660 &amp; Fluoroapatite FAP):";
+        "Watch the video tutorial, download the bundled benchmark CSV files, or access official GSAS-II tutorials:";
     }
   }
+
+  document.addEventListener("shown.bs.collapse", (ev) => {
+    if (window.MathJax && window.MathJax.typesetPromise && ev.target) {
+      window.MathJax.typesetPromise([ev.target]).catch(() => {});
+    }
+  });
 
   document.addEventListener("DOMContentLoaded", () => {
     applyEnvironmentUI();
