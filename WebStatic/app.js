@@ -10,15 +10,15 @@
   // YouTube video tutorial URLs (unlisted):
   const VIDEO_TUTORIALS = {
     gsas: {
-      title: "Video 1 — Extracting Instrumental Widths in GSAS-II",
+      title: "Video 1 — Annealed CeO2 Instrumental Standard (GSAS-II & SSM SRM Fit)",
       url: "https://youtu.be/PkUvnB7u5i4",
     },
     iso: {
-      title: "Video 2 — Instrumental Calibration & Isotropic Models",
+      title: "Video 2 — Broadened CeO2 Sample in GSAS-II & Isotropic Models (SSM)",
       url: "https://youtu.be/GuKaJg4ZC1Q",
     },
     aniso: {
-      title: "Video 3 — Anisotropic Models (WHP-UDSM, WHP-UDEDM & SSP-UDSM)",
+      title: "Video 3 — Anisotropic Models for Cubic CeO2 (WHP-UDSM, WHP-UDEDM & SSP-UDSM)",
       url: "https://youtu.be/vK2JU230lEM",
     },
   };

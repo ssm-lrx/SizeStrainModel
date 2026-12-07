@@ -187,8 +187,8 @@
                         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
                             <h2 class="ssm-section-title mb-0"><i class="fas fa-wave-square"></i>Instrumental Calibration (SRM)</h2>
                             <div class="d-flex flex-wrap gap-2">
-                                <a href="https://youtu.be/PkUvnB7u5i4" target="_blank" rel="noopener noreferrer" data-video-key="gsas" class="btn btn-sm btn-outline-danger" onclick="openVideoTutorial('gsas', event)" title="Video 1: How to extract instrumental widths in GSAS-II">
-                                    <i class="fas fa-play-circle me-1"></i>Video 1: GSAS-II Export
+                                <a href="https://youtu.be/PkUvnB7u5i4" target="_blank" rel="noopener noreferrer" data-video-key="gsas" class="btn btn-sm btn-outline-danger" onclick="openVideoTutorial('gsas', event)" title="Video 1: Refining annealed CeO2 (lebailsh.xy) in GSAS-II and fitting the instrumental curve in SSM">
+                                    <i class="fas fa-play-circle me-1"></i>Video 1: GSAS-II &amp; SRM
                                 </a>
                                 <button type="button" class="btn btn-sm btn-outline-success" onclick="loadExampleInstrumental()">
                                     <i class="fas fa-flask me-1"></i>Load Example (LaB<sub>6</sub> SRM 660)
@@ -277,8 +277,8 @@
                         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
                             <h2 class="ssm-section-title mb-0"><i class="fas fa-globe"></i>Isotropic Models (UDM)</h2>
                             <div class="d-flex flex-wrap gap-2">
-                                <a href="https://youtu.be/GuKaJg4ZC1Q" target="_blank" rel="noopener noreferrer" data-video-key="iso" class="btn btn-sm btn-outline-danger" onclick="openVideoTutorial('iso', event)" title="Video 2: Instrumental Calibration &amp; Isotropic Models">
-                                    <i class="fas fa-play-circle me-1"></i>Video 2: Isotropic Guide
+                                <a href="https://youtu.be/GuKaJg4ZC1Q" target="_blank" rel="noopener noreferrer" data-video-key="iso" class="btn btn-sm btn-outline-danger" onclick="openVideoTutorial('iso', event)" title="Video 2: Refining broadened CeO2 (lebailbr.xy) in GSAS-II and running isotropic models in SSM">
+                                    <i class="fas fa-play-circle me-1"></i>Video 2: Sample &amp; Isotropic
                                 </a>
                                 <button type="button" class="btn btn-sm btn-outline-success" onclick="loadExampleIsotropic()">
                                     <i class="fas fa-flask me-1"></i>Load Example (CoFe<sub>2</sub>O<sub>4</sub>)
@@ -360,7 +360,7 @@
                         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
                             <h2 class="ssm-section-title mb-0"><i class="fas fa-cubes"></i>Anisotropic Models (UDSM / UDEDM / SSP-UDSM)</h2>
                             <div class="d-flex flex-wrap gap-2">
-                                <a href="https://youtu.be/vK2JU230lEM" target="_blank" rel="noopener noreferrer" data-video-key="aniso" class="btn btn-sm btn-outline-danger" onclick="openVideoTutorial('aniso', event)" title="Video 3: Running anisotropic models with elastic constants">
+                                <a href="https://youtu.be/vK2JU230lEM" target="_blank" rel="noopener noreferrer" data-video-key="aniso" class="btn btn-sm btn-outline-danger" onclick="openVideoTutorial('aniso', event)" title="Video 3: Entering cubic CeO2 elastic constants and running anisotropic models in SSM">
                                     <i class="fas fa-play-circle me-1"></i>Video 3: Anisotropic Guide
                                 </a>
                                 <button type="button" class="btn btn-sm btn-outline-success" onclick="loadExampleAnisotropic()">
@@ -532,15 +532,15 @@
 
                     <!-- Video Tutorials Series (3 Step-by-Step Guides) -->
                     <div id="help-video-tutorials" class="ssm-card mb-4">
-                        <h2 class="ssm-section-title"><i class="fas fa-video"></i>Video Tutorials (3-Part Walkthrough)</h2>
-                        <div class="row g-3">
+                        <h2 class="ssm-section-title"><i class="fas fa-video"></i>Video Tutorials (3-Part CeO<sub>2</sub> Walkthrough)</h2>
+                        <div class="row g-3 mb-3">
                             <div class="col-md-4">
-                                <div class="ssm-kpi d-flex flex-column justify-content-between">
+                                <div class="ssm-kpi d-flex flex-column justify-content-between h-100">
                                     <div>
-                                        <div class="ssm-kpi-label">Video 1 — GSAS-II</div>
-                                        <div class="fw-semibold mb-1">Extracting Instrumental Widths</div>
+                                        <div class="ssm-kpi-label">Video 1 — GSAS-II &amp; SRM (5:45)</div>
+                                        <div class="fw-semibold mb-1">Annealed CeO<sub>2</sub> Instrumental Standard</div>
                                         <div class="ssm-kpi-sub mb-3">
-                                            Step-by-step guide to refining an instrumental standard (LaB<sub>6</sub>) in GSAS-II and exporting the reflection list CSV.
+                                            Refining the sharp annealed CeO<sub>2</sub> standard (<code>lebailsh.xy</code> + <code>CeO2.cif</code>) in GSAS-II, exporting the 18-peak reflection list (<code>CeO2_instrumental.csv</code>), and calibrating the TCH instrumental curve in SSM (<em>Input File</em>).
                                         </div>
                                     </div>
                                     <a href="https://youtu.be/PkUvnB7u5i4" target="_blank" rel="noopener noreferrer" data-video-key="gsas" class="btn btn-outline-danger btn-sm w-100" onclick="openVideoTutorial('gsas', event)">
@@ -549,12 +549,12 @@
                                 </div>
                             </div>
                             <div class="col-md-4">
-                                <div class="ssm-kpi d-flex flex-column justify-content-between">
+                                <div class="ssm-kpi d-flex flex-column justify-content-between h-100">
                                     <div>
-                                        <div class="ssm-kpi-label">Video 2 — Isotropic Models</div>
-                                        <div class="fw-semibold mb-1">SRM Fit &amp; CoFe<sub>2</sub>O<sub>4</sub> Analysis</div>
+                                        <div class="ssm-kpi-label">Video 2 — Sample &amp; Isotropic (8:48)</div>
+                                        <div class="fw-semibold mb-1">Broadened CeO<sub>2</sub> in GSAS-II &amp; SSM</div>
                                         <div class="ssm-kpi-sub mb-3">
-                                            Loading the instrumental file in SSM and computing \(\langle D \rangle\) and \(\langle \varepsilon \rangle\) with WHP, SSP, and HWP for CoFe<sub>2</sub>O<sub>4</sub>.
+                                            Refining the broadened nanocrystalline CeO<sub>2</sub> sample (<code>lebailbr.xy</code> + <code>CeO2.cif</code> + <code>CeO2.instprm</code>) in GSAS-II, exporting the 9 isolated peaks below 90° (<code>CeO2_sample_9peaks.csv</code>), and fitting WHP-UDM, SSP-UDM, and HWP-UDM in SSM.
                                         </div>
                                     </div>
                                     <a href="https://youtu.be/GuKaJg4ZC1Q" target="_blank" rel="noopener noreferrer" data-video-key="iso" class="btn btn-outline-danger btn-sm w-100" onclick="openVideoTutorial('iso', event)">
@@ -563,12 +563,12 @@
                                 </div>
                             </div>
                             <div class="col-md-4">
-                                <div class="ssm-kpi d-flex flex-column justify-content-between">
+                                <div class="ssm-kpi d-flex flex-column justify-content-between h-100">
                                     <div>
-                                        <div class="ssm-kpi-label">Video 3 — Anisotropic Models</div>
-                                        <div class="fw-semibold mb-1">Elastic Constants &amp; Anisotropic Fits</div>
+                                        <div class="ssm-kpi-label">Video 3 — Anisotropic Models (1:47)</div>
+                                        <div class="fw-semibold mb-1">Cubic CeO<sub>2</sub> Elastic Constants &amp; Fits</div>
                                         <div class="ssm-kpi-sub mb-3">
-                                            Entering elastic compliance/stiffness constants and evaluating directional \(E_{hkl}\), WHP-UDSM, WHP-UDEDM, and SSP-UDSM.
+                                            Loading <code>CeO2_instrumental.csv</code> and <code>CeO2_sample_9peaks.csv</code> in SSM, entering cubic CeO<sub>2</sub> elastic compliance (\(s_{11}=2.7809\), \(s_{12}=-0.5748\), \(s_{44}=16.6667\text{ TPa}^{-1}\)), and evaluating WHP-UDSM, WHP-UDEDM, and SSP-UDSM.
                                         </div>
                                     </div>
                                     <a href="https://youtu.be/vK2JU230lEM" target="_blank" rel="noopener noreferrer" data-video-key="aniso" class="btn btn-outline-danger btn-sm w-100" onclick="openVideoTutorial('aniso', event)">
@@ -576,6 +576,77 @@
                                     </a>
                                 </div>
                             </div>
+                        </div>
+
+                        <!-- Explaining the difference between the two CeO2 samples in the videos -->
+                        <div class="alert alert-light border mb-3">
+                            <h3 class="h6 fw-bold mb-2">
+                                <i class="fas fa-vials text-primary me-2"></i>Understanding the Two CeO<sub>2</sub> Samples in the Videos (<code>lebailsh.xy</code> vs. <code>lebailbr.xy</code>)
+                            </h3>
+                            <p class="small mb-2">
+                                Both diffraction patterns come from the <strong>IUCr CPD Size–Strain Round Robin</strong> (Balzar <em>et al.</em>, 2004). They are the <strong>same crystalline phase</strong> — cubic fluorite CeO<sub>2</sub> (\(Fm\bar{3}m\), \(a \approx 5.41\text{ \AA}\)) — measured on the <strong>exact same Cu Kα diffractometer</strong> (\(2\theta = 20^\circ\text{–}150^\circ\)), but they represent <strong>two physically different specimens</strong>:
+                            </p>
+                            <div class="table-responsive">
+                                <table class="table table-sm table-bordered bg-white small mb-2">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>File</th>
+                                            <th>Specimen State</th>
+                                            <th>(111) FWHM</th>
+                                            <th>CIF Used</th>
+                                            <th>Role in Tutorial Workflow</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td><code>lebailsh.xy</code></td>
+                                            <td><strong>Annealed CeO<sub>2</sub></strong> (<em>sh</em> = sharp; large, strain-free crystallites)</td>
+                                            <td>\(\approx 0.090^\circ\)</td>
+                                            <td><code>CeO2.cif</code></td>
+                                            <td><strong>Instrumental Standard (SRM):</strong> captures only diffractometer broadening. Export 18 peaks &rarr; load in <em>Input File</em> (<code>CeO2_instrumental.csv</code>).</td>
+                                        </tr>
+                                        <tr>
+                                            <td><code>lebailbr.xy</code></td>
+                                            <td><strong>Nanocrystalline CeO<sub>2</sub></strong> (<em>br</em> = broadened; ~3.4&times; wider peaks)</td>
+                                            <td>\(\approx 0.310^\circ\)</td>
+                                            <td><code>CeO2.cif</code></td>
+                                            <td><strong>Broadened Sample:</strong> combines instrumental + crystallite-size/strain broadening. Export 9 isolated peaks below 90° &rarr; load in <em>Isotropic / Anisotropic Models</em> (<code>CeO2_sample_9peaks.csv</code>).</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <p class="small text-muted mb-0">
+                                <strong>Why only 9 peaks below 90° for the sample?</strong> Reflections <code>(111)</code> through <code>(422)</code> (\(28.5^\circ\text{–}88.4^\circ\)) are intense and non-overlapping. Above 90°, cubic reflections <code>(333)/(511)</code> at \(95.38^\circ\) and <code>(442)/(600)</code> at \(117.28^\circ\) overlap exactly (with different directional \(E_{hkl}\)), and higher-angle peaks are weak and noisy.
+                            </p>
+                        </div>
+
+                        <!-- Downloadable Tutorial Folder & Step-by-Step Instructions -->
+                        <div class="p-3 rounded border bg-light">
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                                <h3 class="h6 fw-bold mb-0">
+                                    <i class="fas fa-folder-open text-success me-2"></i>Tutorial Files &amp; Step-by-Step Guide to Follow Along
+                                </h3>
+                                <div class="d-flex flex-wrap gap-2">
+                                    <a href="./data/CeO2_Tutorial_Files.zip" download="CeO2_Tutorial_Files.zip" class="btn btn-success btn-sm">
+                                        <i class="fas fa-file-archive me-1"></i>Download Complete Tutorial Folder (<code>CeO2_Tutorial_Files.zip</code>, 114 KB)
+                                    </a>
+                                    <a href="./data/CeO2_instrumental.csv" download="CeO2_instrumental.csv" class="btn btn-outline-secondary btn-sm" title="Ready-to-use SRM CSV (18 peaks from lebailsh.xy)">
+                                        <i class="fas fa-file-csv me-1"></i>CeO<sub>2</sub> SRM CSV
+                                    </a>
+                                    <a href="./data/CeO2_sample_9peaks.csv" download="CeO2_sample_9peaks.csv" class="btn btn-outline-secondary btn-sm" title="Ready-to-use sample CSV (9 peaks below 90 deg from lebailbr.xy)">
+                                        <i class="fas fa-file-csv me-1"></i>CeO<sub>2</sub> Sample CSV
+                                    </a>
+                                </div>
+                            </div>
+                            <p class="small text-muted mb-2">
+                                The ZIP package contains only the clean files needed to reproduce all three videos: <code>lebailsh.xy</code>, <code>lebailbr.xy</code>, <code>CeO2.cif</code>, <code>CeO2.instprm</code>, ready-to-use CSVs (<code>CeO2_instrumental.csv</code> and <code>CeO2_sample_9peaks.csv</code>), and <code>README_Tutorial.txt</code>.
+                                <em>(Ancillary files <code>ZnO.cif</code> and <code>size_strain.rxp</code> from the raw REX archive are intentionally omitted because they do not belong to the CeO<sub>2</sub> scans.)</em>
+                            </p>
+                            <ol class="small mb-0 ps-3">
+                                <li class="mb-1"><strong>Step 1 — Instrumental Calibration (Video 1):</strong> Refine <code>lebailsh.xy</code> + <code>CeO2.cif</code> in GSAS-II and export <code>CeO2_instrumental.csv</code> (or use the bundled CSV directly). Open SSM &rarr; <strong>Input File</strong>, select <code>Cu Kα1</code>, upload <code>CeO2_instrumental.csv</code>, and click <strong>Fit Instrumental File</strong> (top badge turns green: <em>SRM Loaded</em>).</li>
+                                <li class="mb-1"><strong>Step 2 — Broadened Sample &amp; Isotropic Models (Video 2):</strong> Refine <code>lebailbr.xy</code> + <code>CeO2.instprm</code> + <code>CeO2.cif</code> in GSAS-II and export the 9 peaks below 90° (or use <code>CeO2_sample_9peaks.csv</code>). Open <strong>Isotropic Models</strong>, keep <code>Cu Kα1</code>, \(K = 0.9\), <em>Automatic</em> deconvolution, upload <code>CeO2_sample_9peaks.csv</code>, and compare <code>WHP-UDM</code>, <code>SSP-UDM</code>, and <code>HWP-UDM</code>.</li>
+                                <li class="mb-0"><strong>Step 3 — Anisotropic Models (Video 3):</strong> With <em>SRM Loaded</em> active, open <strong>Anisotropic Models</strong>, upload <code>CeO2_sample_9peaks.csv</code>, choose <code>Cubic</code>, and enter cubic CeO<sub>2</sub> constants (Nakajima <em>et al.</em>, 1994) as either <strong>Compliance</strong> (\(s_{11}=2.7809\), \(s_{12}=-0.5748\), \(s_{44}=16.6667\text{ TPa}^{-1}\)) or <strong>Stiffness</strong> (\(c_{11}=403\), \(c_{12}=105\), \(c_{44}=60\text{ GPa}\)), then fit <code>WHP-UDSM</code>, <code>WHP-UDEDM</code>, and <code>SSP-UDSM</code>.</li>
+                            </ol>
                         </div>
                     </div>
 
@@ -914,11 +985,24 @@
                                             3. Click <strong>Fit Anisotropic Model</strong> and compare <code>WHP-UDSM</code>, <code>WHP-UDEDM</code>, and <code>SSP-UDSM</code>.
                                             Expected benchmark size: \(\langle D \rangle = 6.14\text{–}6.74\text{ nm}\).
                                         </p>
-                                        <p class="mb-0">
+                                        <p class="mb-2">
                                             For an independent open-access benchmark with matched instrumental and specimen scans collected on the <strong>same diffractometer</strong>,
-                                            we recommend the <strong>IUCr CPD Size–Strain Round-Robin CeO<sub>2</sub></strong> dataset (Balzar <em>et al.</em>, 2004):
-                                            pair annealed CeO<sub>2</sub> (<code>lebailsh.xy</code>, Cu Kα, <a href="http://rexpd.org/" target="_blank" rel="noopener noreferrer">rexpd.org</a>; or <code>massonsh.xye</code>, synchrotron \(\lambda = 0.0399826\text{ nm}\), <a href="https://topas.webspace.durham.ac.uk/ceo2-size-strain/" target="_blank" rel="noopener noreferrer">Durham TOPAS tutorials</a>)
-                                            with broadened CeO<sub>2</sub> (<code>lebailbr.xy</code> / <code>massonbr.xye</code>; \(c_{11}=403\), \(c_{12}=105\), \(c_{44}=60\text{ GPa}\)).
+                                            we recommend the <strong>IUCr CPD Size–Strain Round-Robin CeO<sub>2</sub></strong> dataset (Balzar <em>et al.</em>, 2004;
+                                            Cu Kα archive <code>size_strain</code> at <a href="http://rexpd.org/" target="_blank" rel="noopener noreferrer">rexpd.org</a>,
+                                            or synchrotron \(\lambda = 0.0399826\text{ nm}\) pair <code>massonsh.xye</code>/<code>massonbr.xye</code> at
+                                            <a href="https://topas.webspace.durham.ac.uk/ceo2-size-strain/" target="_blank" rel="noopener noreferrer">Durham TOPAS tutorials</a>;
+                                            cubic stiffness \(c_{11}=403\), \(c_{12}=105\), \(c_{44}=60\text{ GPa}\)).
+                                        </p>
+                                        <div class="alert alert-light border small mb-2 py-2 px-3">
+                                            <div class="fw-semibold mb-1"><i class="fas fa-folder-open text-primary me-1"></i>File guide for the <code>size_strain</code> folder (<code>rexpd.org</code>):</div>
+                                            <ul class="mb-0 ps-3">
+                                                <li><code>lebailsh.xy</code> (<em>sharp</em>): <strong>Instrumental standard</strong> — strain-free annealed CeO<sub>2</sub> (Cu Kα, 20°–150°). Refine with <code>CeO2.cif</code> and export CSV for <strong>Input File (SRM)</strong>.</li>
+                                                <li><code>lebailbr.xy</code> (<em>broadened</em>): <strong>Broadened specimen</strong> — nanocrystalline CeO<sub>2</sub> measured on the same diffractometer. Refine with <code>CeO2.cif</code> and export CSV for <strong>Isotropic / Anisotropic Models</strong> (use the 9 isolated peaks below 90°).</li>
+                                                <li><code>CeO2.cif</code>: <strong>Crystal structure</strong> (cubic fluorite, \(Fm\bar{3}m\)) used to refine <em>both</em> <code>lebailsh.xy</code> and <code>lebailbr.xy</code>.</li>
+                                                <li><code>ZnO.cif</code> &amp; <code>size_strain.rxp</code>: <strong>Ancillary REX files — do not use</strong> for the CeO<sub>2</sub> scans (<code>ZnO.cif</code> is an unrelated hexagonal phase; <code>size_strain.rxp</code> is a REX-only project file).</li>
+                                            </ul>
+                                        </div>
+                                        <p class="mb-0 small text-muted">
                                             Always ensure the SRM and experimental sample were measured on the same diffractometer configuration.
                                         </p>
                                     </div>
@@ -955,6 +1039,10 @@
                                     Watch the step-by-step video tutorial, download the bundled benchmark CSV files, or run SSM locally on Windows:
                                 </p>
                                 <div class="d-grid gap-2">
+                                    <a href="./data/CeO2_Tutorial_Files.zip" download="CeO2_Tutorial_Files.zip"
+                                       class="btn btn-outline-primary btn-sm">
+                                        <i class="fas fa-file-archive me-2"></i>Download CeO<sub>2</sub> Video Tutorial Pack (<code>CeO2_Tutorial_Files.zip</code>)
+                                    </a>
                                     <a href="./data/Instrumental_data.csv" download="LaB6_SRM660_Instrumental_data.csv"
                                        class="btn btn-outline-success btn-sm">
                                         <i class="fas fa-file-csv me-2"></i>Download LaB<sub>6</sub> SRM 660 (<code>Instrumental_data.csv</code>)

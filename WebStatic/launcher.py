@@ -56,6 +56,9 @@ def main() -> None:
             web_root / "static" / "ssm.ico",
             web_root / "data" / "Instrumental_data.csv",
             web_root / "data" / "Experimental_data.csv",
+            web_root / "data" / "CeO2_Tutorial_Files.zip",
+            web_root / "data" / "CeO2_instrumental.csv",
+            web_root / "data" / "CeO2_sample_9peaks.csv",
         ]
         missing = [str(p) for p in required if not p.exists()]
         if missing:
