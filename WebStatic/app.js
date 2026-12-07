@@ -1008,6 +1008,52 @@
   window.exportModel = exportModel;
   window.clearAllData = clearAllData;
 
+  function initVisitCounter() {
+    const el = document.getElementById("ssm-visit-counter");
+    if (!el) return;
+
+    const renderPill = (count) => {
+      const formatted = Number(count).toLocaleString("en-US");
+      el.innerHTML = `<span class="badge rounded-pill text-bg-light border text-secondary fw-normal" title="Total web visits (anonymous, cookie-free counter)"><i class="fas fa-eye me-1 text-primary"></i>Visits: <strong>${escapeHtml(formatted)}</strong></span>`;
+      el.classList.remove("d-none");
+    };
+
+    const renderFallbackBadge = () => {
+      const img = document.createElement("img");
+      img.src = "https://hits.sh/ssm-lrx-ufc.static.hf.space.svg?style=flat&label=Visits&color=1d4ed8&labelColor=475569";
+      img.alt = "Site visits";
+      img.style.height = "18px";
+      img.style.verticalAlign = "text-bottom";
+      img.onload = () => el.classList.remove("d-none");
+      img.onerror = () => el.classList.add("d-none");
+      el.innerHTML = "";
+      el.appendChild(img);
+    };
+
+    const sessionKey = "ssm_visit_counted_v1";
+    const alreadyCounted = sessionStorage.getItem(sessionKey);
+    const endpoint = alreadyCounted
+      ? "https://api.counterapi.dev/v1/ssm-lrx-ufc/visits/"
+      : "https://api.counterapi.dev/v1/ssm-lrx-ufc/visits/up";
+
+    fetch(endpoint, { method: "GET", mode: "cors", cache: "no-store" })
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+      .then((data) => {
+        if (data && typeof data.count === "number") {
+          sessionStorage.setItem(sessionKey, "1");
+          renderPill(data.count);
+        } else {
+          renderFallbackBadge();
+        }
+      })
+      .catch(() => {
+        renderFallbackBadge();
+      });
+  }
+
   function applyEnvironmentUI() {
     document.querySelectorAll("a[data-video-key]").forEach((a) => {
       const item = VIDEO_TUTORIALS[a.dataset.videoKey];
@@ -1025,7 +1071,10 @@
       window.location.protocol === "file:" ||
       new URLSearchParams(window.location.search).get("desktop") === "1";
 
-    if (!isDesktopApp) return;
+    if (!isDesktopApp) {
+      initVisitCounter();
+      return;
+    }
 
     const dlBtn = document.getElementById("help-exe-download");
     if (dlBtn) dlBtn.classList.add("d-none");
